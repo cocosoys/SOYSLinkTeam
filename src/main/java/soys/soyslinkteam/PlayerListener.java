@@ -7,6 +7,8 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import soys.soyslinkteam.team.Team;
 import soys.soyslinkteam.team.TeamMember;
 
+import java.util.UUID;
+
 /**
  * 玩家上下线监听：维护队伍在线状态与内存激活。
  */
@@ -42,12 +44,17 @@ public class PlayerListener implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         org.bukkit.entity.Player player = event.getPlayer();
-        Team team = plugin.getTeamManager().getLoadedPlayerTeam(player.getUniqueId());
+        UUID uuid = player.getUniqueId();
+        Team team = plugin.getTeamManager().getLoadedPlayerTeam(uuid);
         if (team != null) {
-            TeamMember member = team.getMember(player.getUniqueId());
+            TeamMember member = team.getMember(uuid);
             if (member != null) {
                 member.touchLastSeen();
             }
+        }
+        // 玩家离线：清理其语音会话（跨所有房间按 UUID 移除，避免残留转发目标）
+        if (plugin.getVoiceSessionManager() != null) {
+            plugin.getVoiceSessionManager().removePlayer(uuid);
         }
     }
 }

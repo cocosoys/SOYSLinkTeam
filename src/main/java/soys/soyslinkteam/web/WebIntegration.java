@@ -6,20 +6,19 @@ import org.bukkit.plugin.Plugin;
 import soys.soyslinkteam.SOYSLinkTeam;
 
 /**
- * SOYSHTTPOverMC / MCERP 接入器。
+ * SOYSHTTPOverMC / MCERP 接入器（两套注册分开挂载）。
  *
- * <p>负责在插件启用时探测宿主并挂载 {@link TeamExpansion}——由该扩展一次性完成：</p>
  * <ul>
- *   <li>SOYSHTTPOverMC 侧：标准命名空间登记 {@code /api/plugins/soyslinkteam/*} 下的
- *       spring 分层 controller（{@code soys.soyslinkteam.spring.*}），并托管前端 dist
- *       于 {@code /web/plugins/soyslinkteam/}；</li>
- *   <li>MCERP 侧：登记 ERP 门户模块与多入口菜单（MCERP 缺失时静默跳过）。</li>
+ *   <li>{@link TeamWebExpansion}：只要服务器装有 SOYSHTTPOverMC 就注册——端点
+ *       {@code /api/plugins/SOYSLinkTeam/*} + 前端 dist {@code /web/plugins/SOYSLinkTeam/*}，
+ *       <b>不依赖 MCERP</b>；</li>
+ *   <li>{@link TeamErpExpansion}：仅当 MCERP 已启用时额外注册，只登记门户模块与菜单
+ *       （identifier {@code SOYSLinkTeam-ERP}），不注册端点、不托管页面。</li>
  * </ul>
  *
- * <p>注册与反注册由 {@code SoysExpansion} 骨架管理：端点在插件禁用时由宿主按 owner 自动清理，
- * 但 {@code SoysExpansion.REGISTERED} 静态表与 MCERP 的 {@code ErpRegistry} 索引
- * <b>必须</b>经 {@link TeamExpansion#unregister()} 显式摘除，否则门户会残留死菜单——
- * 这正是 {@link #shutdown()} 的职责。</p>
+ * <p>两者都必须在禁用时显式反注册：宿主的 {@code ApiLifecycleListener} 只会按 owner 清理
+ * 端点与页面，不会清理 {@code SoysExpansion.REGISTERED} 与 MCERP 的 {@code ErpRegistry}——
+ * 遗漏会在门户里留下指向 404 页面的死菜单。</p>
  *
  * <p>SOYSHTTPOverMC 未安装时仅初始化操作日志缓冲，网页功能静默停用，
  * 不影响游戏内队伍功能。</p>
@@ -28,7 +27,8 @@ public class WebIntegration {
 
     private final SOYSLinkTeam plugin;
     private WebLogManager logManager;
-    private TeamExpansion expansion;
+    private TeamWebExpansion webExpansion;
+    private TeamErpExpansion erpExpansion;
     private boolean hooked;
 
     public WebIntegration(SOYSLinkTeam plugin) {
@@ -36,7 +36,7 @@ public class WebIntegration {
     }
 
     /**
-     * 初始化日志缓冲并尝试挂载网页管理。应在队伍 / 存储等核心管理器就绪后调用。
+     * 初始化日志缓冲并挂载网页管理（先 Web，后 ERP）。应在队伍 / 存储等核心管理器就绪后调用。
      */
     public void hook() {
         this.logManager = new WebLogManager();
@@ -48,43 +48,75 @@ public class WebIntegration {
             return;
         }
         try {
-            this.expansion = new TeamExpansion(this);
+            TeamWebExpansion expansion = new TeamWebExpansion(this);
             if (!expansion.register()) {
-                plugin.getLogger().warning("队伍 ERP 扩展注册失败（identifier 冲突 / bootstrap 未就绪）");
-                this.expansion = null;
+                plugin.getLogger().warning("网页扩展注册失败（identifier 冲突 / bootstrap 未就绪）");
                 return;
             }
-            hooked = true;
-            plugin.getLogger().info("已挂载队伍 ERP：/web/plugins/soyslinkteam/"
-                    + (isMcerpPresent() ? "，并已登记 ERP 门户模块" : "（未检测到 MCERP，跳过门户登记）"));
+            this.webExpansion = expansion;
+            this.hooked = true;
+            plugin.getLogger().info("已挂载队伍网页：/web/plugins/" + plugin.getName() + "/");
         } catch (Throwable t) {
             plugin.getLogger().warning("挂载网页管理失败: " + t.getMessage());
+            return;
+        }
+        registerErpExpansion();
+    }
+
+    /**
+     * 注册 MCERP 门户模块（未装 MCERP 时静默跳过；网页功能不受影响）。
+     *
+     * <p>注意：本方法内对 {@link TeamErpExpansion} 的首次主动引用才会触发其父类
+     * {@code McerpExpansion} 的类解析，故 {@code isPluginEnabled("MCERP")} 前置守卫
+     * 可保证未安装 MCERP 时不出现 {@code NoClassDefFoundError}。</p>
+     */
+    private void registerErpExpansion() {
+        if (erpExpansion != null) {
+            return;
+        }
+        if (!Bukkit.getPluginManager().isPluginEnabled("MCERP")) {
+            plugin.getLogger().info("未检测到 MCERP，ERP 门户模块未登记（网页功能照常）。");
+            return;
+        }
+        try {
+            TeamErpExpansion expansion = new TeamErpExpansion(this);
+            if (!expansion.register()) {
+                plugin.getLogger().warning("ERP 门户模块注册失败（identifier 冲突 / bootstrap 未就绪）");
+                return;
+            }
+            this.erpExpansion = expansion;
+            plugin.getLogger().info("已登记 ERP 门户模块: " + TeamErpExpansion.IDENTIFIER);
+        } catch (Throwable t) {
+            plugin.getLogger().warning("登记 ERP 门户模块失败: " + t.getMessage());
         }
     }
 
     /**
-     * 关闭集成。
-     *
-     * <p>必须显式反注册：宿主的 {@code ApiLifecycleListener} 只会按 owner 清理端点与页面，
-     * 不会清理 {@code SoysExpansion.REGISTERED} 与 MCERP 的 {@code ErpRegistry}——
-     * 遗漏会在门户里留下指向 404 页面的死菜单。</p>
+     * 关闭集成：先摘 ERP 门户（避免残留死菜单），再摘 Web 端点与页面。
      */
     public void shutdown() {
-        if (expansion != null) {
+        unregisterErpExpansion();
+        if (webExpansion != null) {
             try {
-                expansion.unregister();
+                webExpansion.unregister();
             } catch (Throwable t) {
-                plugin.getLogger().warning("反注册队伍 ERP 扩展失败: " + t.getMessage());
+                plugin.getLogger().warning("反注册网页扩展失败: " + t.getMessage());
             }
-            expansion = null;
+            webExpansion = null;
         }
         hooked = false;
     }
 
-    /** 是否存在已启用的 MCERP（仅用于日志措辞，注册本身由 McerpExpansion 自主降级）。 */
-    private boolean isMcerpPresent() {
-        Plugin mcerp = Bukkit.getPluginManager().getPlugin("MCERP");
-        return mcerp != null && mcerp.isEnabled();
+    private void unregisterErpExpansion() {
+        if (erpExpansion == null) {
+            return;
+        }
+        try {
+            erpExpansion.unregister();
+        } catch (Throwable t) {
+            plugin.getLogger().warning("反注册 ERP 门户模块失败: " + t.getMessage());
+        }
+        erpExpansion = null;
     }
 
     public boolean isHooked() {
@@ -99,8 +131,13 @@ public class WebIntegration {
         return plugin;
     }
 
-    /** 当前 ERP 扩展实例（未挂载时为 null）。 */
-    public TeamExpansion getExpansion() {
-        return expansion;
+    /** 网页扩展实例（未挂载时为 null）。 */
+    public TeamWebExpansion getWebExpansion() {
+        return webExpansion;
+    }
+
+    /** ERP 门户扩展实例（未挂载 / 未装 MCERP 时为 null）。 */
+    public TeamErpExpansion getErpExpansion() {
+        return erpExpansion;
     }
 }

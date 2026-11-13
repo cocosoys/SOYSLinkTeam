@@ -19,13 +19,26 @@ public class TeamMember {
     /** 是否开启队伍频道聊天（持久化） */
     private volatile boolean chatChannel = false;
 
+    /** 语音静音（持久化，由 /voice/mute 切换） */
+    private volatile boolean voiceMuted = false;
+
+    /** 语音聋听（持久化，由 /voice/deafen 切换） */
+    private volatile boolean voiceDeafened = false;
+
     public TeamMember(UUID uuid, String name, TeamRole role, long joinedAt, long lastSeen, boolean chatChannel) {
+        this(uuid, name, role, joinedAt, lastSeen, chatChannel, false, false);
+    }
+
+    public TeamMember(UUID uuid, String name, TeamRole role, long joinedAt, long lastSeen,
+                      boolean chatChannel, boolean voiceMuted, boolean voiceDeafened) {
         this.uuid = uuid;
         this.name = name;
         this.role = role == null ? TeamRole.MEMBER : role;
         this.joinedAt = joinedAt;
         this.lastSeen = lastSeen;
         this.chatChannel = chatChannel;
+        this.voiceMuted = voiceMuted;
+        this.voiceDeafened = voiceDeafened;
     }
 
     public static TeamMember of(Player player, TeamRole role) {
@@ -75,6 +88,22 @@ public class TeamMember {
 
     public void setChatChannel(boolean chatChannel) {
         this.chatChannel = chatChannel;
+    }
+
+    public boolean isVoiceMuted() {
+        return voiceMuted;
+    }
+
+    public void setVoiceMuted(boolean voiceMuted) {
+        this.voiceMuted = voiceMuted;
+    }
+
+    public boolean isVoiceDeafened() {
+        return voiceDeafened;
+    }
+
+    public void setVoiceDeafened(boolean voiceDeafened) {
+        this.voiceDeafened = voiceDeafened;
     }
 
     /**

@@ -14,6 +14,8 @@ import soys.soyslinkteam.chat.TeamChannelManager;
 import soys.soyslinkteam.application.ApplicationManager;
 import soys.soyslinkteam.buff.TeamBuffManager;
 import soys.soyslinkteam.web.WebIntegration;
+import soys.soyslinkteam.voice.VoiceRelayServer;
+import soys.soyslinkteam.voice.VoiceTicket;
 import soys.soyslinkteam.nametag.NametagManager;
 import soys.soyslinkteam.permission.PermissionManager;
 import soys.soyslinkteam.storage.StorageManager;
@@ -47,6 +49,11 @@ public final class SOYSLinkTeam extends JavaPlugin {
     private ApplicationManager applicationManager;
     private WebIntegration webIntegration;
     private soys.soyslinkteam.luckperms.LuckPermsContextHook luckPermsContextHook;
+
+    // 队伍语音中继（独立端口 WS，控制面在 Phase 2 接入）
+    private VoiceRelayServer voiceRelayServer;
+    private VoiceTicket voiceTicket;
+    private soys.soyslinkteam.voice.VoiceSessionManager voiceSessionManager;
 
     public static SOYSLinkTeam getInstance() {
         return instance;
@@ -84,9 +91,15 @@ public final class SOYSLinkTeam extends JavaPlugin {
             registerListeners();
             registerPlaceholders();
 
-            // LuckPerms 上下文注入（软依赖，不可用时自动停用）
-            luckPermsContextHook = new soys.soyslinkteam.luckperms.LuckPermsContextHook(this);
-            luckPermsContextHook.initialize();
+            // LuckPerms 上下文注入（软依赖：未安装时仅停用队伍上下文变量，不影响插件启用）
+            try {
+                luckPermsContextHook = new soys.soyslinkteam.luckperms.LuckPermsContextHook(this);
+                luckPermsContextHook.initialize();
+            } catch (Throwable t) {
+                // 兜底：任何链接/初始化错误都不允许中断 onEnable
+                luckPermsContextHook = null;
+                getLogger().info("LuckPerms 上下文注入不可用，已跳过（" + t.getMessage() + "）。");
+            }
 
             // 队伍增幅（药水 / 属性）与入队申请
             teamBuffManager = new TeamBuffManager(this);
@@ -99,6 +112,23 @@ public final class SOYSLinkTeam extends JavaPlugin {
             webIntegration = new WebIntegration(this);
             webIntegration.hook();
 
+            // 队伍语音中继：在独立端口启动 WS 服务；会话编排器与控制面（VoiceController）协同
+            if (configManager.isVoiceEnabled()) {
+                try {
+                    voiceTicket = new VoiceTicket();
+                    voiceSessionManager = new soys.soyslinkteam.voice.VoiceSessionManager(this);
+                    voiceRelayServer = new VoiceRelayServer(this, voiceTicket,
+                            configManager.getVoiceBindHost(), configManager.getVoicePort());
+                    voiceRelayServer.setSessionManager(voiceSessionManager);
+                    voiceSessionManager.setRelayServer(voiceRelayServer);
+                    voiceRelayServer.start();
+                } catch (Exception e) {
+                    getLogger().log(Level.SEVERE, "队伍语音中继启动失败: " + e.getMessage(), e);
+                }
+            } else {
+                getLogger().info("队伍语音功能已禁用（config.yml voice.enabled=false）。");
+            }
+
             getLogger().info("SOYSLinkTeam 已启用，共加载 "
                     + teamManager.getTotalCount() + " 支队伍。");
         } catch (Exception e) {
@@ -108,6 +138,23 @@ public final class SOYSLinkTeam extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (voiceRelayServer != null) {
+            try {
+                voiceRelayServer.stop();
+            } catch (Throwable ignored) {
+                // 卸载阶段忽略异常
+            }
+            voiceRelayServer = null;
+        }
+        if (voiceSessionManager != null) {
+            try {
+                voiceSessionManager.shutdown();
+            } catch (Throwable ignored) {
+                // 卸载阶段忽略异常
+            }
+            voiceSessionManager = null;
+        }
+        voiceTicket = null;
         if (webIntegration != null) {
             webIntegration.shutdown();
         }
@@ -252,5 +299,17 @@ public final class SOYSLinkTeam extends JavaPlugin {
 
     public soys.soyslinkteam.luckperms.LuckPermsContextHook getLuckPermsContextHook() {
         return luckPermsContextHook;
+    }
+
+    public VoiceRelayServer getVoiceRelayServer() {
+        return voiceRelayServer;
+    }
+
+    public VoiceTicket getVoiceTicket() {
+        return voiceTicket;
+    }
+
+    public soys.soyslinkteam.voice.VoiceSessionManager getVoiceSessionManager() {
+        return voiceSessionManager;
     }
 }

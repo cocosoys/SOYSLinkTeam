@@ -23,7 +23,7 @@ import java.util.List;
 public class ConfigManager {
 
     /** 当前配置版本，旧配置会被自动迁移/补齐到该版本 */
-    public static final int CURRENT_CONFIG_VERSION = 2;
+    public static final int CURRENT_CONFIG_VERSION = 3;
 
     private final SOYSLinkTeam plugin;
     /** 主配置文件（config.yml） */
@@ -89,6 +89,9 @@ public class ConfigManager {
         if (version < 2) {
             changed |= migrateTo2();
         }
+        if (version < 3) {
+            changed |= migrateTo3();
+        }
         if (changed) {
             config.set("config-version", CURRENT_CONFIG_VERSION);
             plugin.saveConfig();
@@ -103,6 +106,15 @@ public class ConfigManager {
 
     /** v1 -&gt; v2：新增 storage.backup 定时备份段，从 jar 默认配置补齐所有缺失键。 */
     private boolean migrateTo2() {
+        FileConfiguration defaults = loadConfigDefaults();
+        if (defaults == null) {
+            return false;
+        }
+        return supplementMissing(config, defaults, "");
+    }
+
+    /** v2 -&gt; v3：新增 voice 语音中继段，从 jar 默认配置补齐所有缺失键。 */
+    private boolean migrateTo3() {
         FileConfiguration defaults = loadConfigDefaults();
         if (defaults == null) {
             return false;
@@ -625,5 +637,65 @@ public class ConfigManager {
 
     public boolean isTabCompletePlayers() {
         return config.getBoolean("command.tab-complete-players", true);
+    }
+
+    // ================================================================
+    //  语音（来源: config.yml）
+    // ================================================================
+
+    /** 语音中继是否启用。 */
+    public boolean isVoiceEnabled() {
+        return config.getBoolean("voice.enabled", true);
+    }
+
+    /** 语音中继监听端口（独立于 HTTP 端口）。 */
+    public int getVoicePort() {
+        return config.getInt("voice.port", 25566);
+    }
+
+    /** 语音中继监听地址。 */
+    public String getVoiceBindHost() {
+        return config.getString("voice.bind-host", "0.0.0.0");
+    }
+
+    /**
+     * 公网 / 反向代理场景下的外部可达 WS 地址（wss://host:port）。
+     * 留空则由前端根据 SOYS_CONTEXT 同主机 + 本端口自动推断。
+     */
+    public String getVoicePublicUrl() {
+        return config.getString("voice.public-url", "");
+    }
+
+    /** 服务端处理模式：relay = 透明转发（默认，CPU 极低）。 */
+    public String getVoiceMode() {
+        return config.getString("voice.mode", "relay");
+    }
+
+    /** 目标码率（kbps），仅作前端编码参考。 */
+    public int getVoiceBitrateKbps() {
+        return config.getInt("voice.bitrate-kbps", 32);
+    }
+
+    /** 单个房间（队伍）最大成员数。 */
+    public int getVoiceMaxMembers() {
+        return Math.max(2, config.getInt("voice.max-members", 16));
+    }
+
+    /** 加入语音所需权限节点（网关层拦截）。 */
+    public String getVoiceRequirePermission() {
+        return config.getString("voice.require-permission", "soyslinkteam.voice.use");
+    }
+
+    /** 是否启用 wss（仅公网使用）。 */
+    public boolean isVoiceTlsEnabled() {
+        return config.getBoolean("voice.tls.enabled", false);
+    }
+
+    public String getVoiceTlsCert() {
+        return config.getString("voice.tls.cert", "");
+    }
+
+    public String getVoiceTlsKey() {
+        return config.getString("voice.tls.key", "");
     }
 }

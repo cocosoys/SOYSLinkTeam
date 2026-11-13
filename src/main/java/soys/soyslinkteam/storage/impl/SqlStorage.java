@@ -59,6 +59,14 @@ public abstract class SqlStorage implements DataStorage {
     /** 建表与建索引语句，按顺序执行 */
     protected abstract String[] getSchemaStatements();
 
+    /**
+     * 表结构迁移语句（在 schema 之后执行，每条独立 try/catch，可容忍"列已存在"等幂等失败）。
+     * 子类按需覆盖，默认无迁移。
+     */
+    protected String[] getMigrationStatements() {
+        return new String[0];
+    }
+
     // ================================================================
     //  表名
     // ================================================================
@@ -83,14 +91,21 @@ public abstract class SqlStorage implements DataStorage {
             throw new IllegalStateException("未找到 JDBC 驱动 " + getDriverClass()
                     + "，请确认服务端已提供该驱动或手动放入 libraries 目录");
         }
-        synchronized (lock) {
-            connection = createConnection();
-            try (Statement statement = connection.createStatement()) {
-                for (String sql : getSchemaStatements()) {
-                    statement.execute(sql);
+            synchronized (lock) {
+                connection = createConnection();
+                try (Statement statement = connection.createStatement()) {
+                    for (String sql : getSchemaStatements()) {
+                        statement.execute(sql);
+                    }
+                    for (String sql : getMigrationStatements()) {
+                        try {
+                            statement.execute(sql);
+                        } catch (SQLException ignored) {
+                            // 迁移语句幂等执行：列已存在 / 方言不支持时忽略
+                        }
+                    }
                 }
             }
-        }
         available = true;
     }
 
@@ -379,8 +394,8 @@ public abstract class SqlStorage implements DataStorage {
         }
 
         String memberSql = "REPLACE INTO " + membersTable()
-                + " (team_id, player_uuid, player_name, role, joined_at, last_seen, chat_channel)"
-                + " VALUES (?, ?, ?, ?, ?, ?, ?)";
+                + " (team_id, player_uuid, player_name, role, joined_at, last_seen, chat_channel, voice_muted, voice_deafened)"
+                + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (PreparedStatement statement = conn.prepareStatement(memberSql)) {
             for (TeamMember member : team.getMembers()) {
                 statement.setString(1, team.getId().toString());
@@ -390,6 +405,8 @@ public abstract class SqlStorage implements DataStorage {
                 statement.setLong(5, member.getJoinedAt());
                 statement.setLong(6, member.getLastSeen());
                 statement.setBoolean(7, member.isChatChannel());
+                statement.setBoolean(8, member.isVoiceMuted());
+                statement.setBoolean(9, member.isVoiceDeafened());
                 statement.addBatch();
             }
             statement.executeBatch();
@@ -449,7 +466,20 @@ public abstract class SqlStorage implements DataStorage {
                 TeamRole.parse(rs.getString("role")),
                 rs.getLong("joined_at"),
                 rs.getLong("last_seen"),
-                rs.getBoolean("chat_channel"));
+                safeBoolean(rs, "chat_channel", false),
+                safeBoolean(rs, "voice_muted", false),
+                safeBoolean(rs, "voice_deafened", false));
+    }
+
+    /**
+     * 容忍缺失列（旧表结构升级场景）：列不存在时返回默认值而非抛异常。
+     */
+    private static boolean safeBoolean(ResultSet rs, String column, boolean def) {
+        try {
+            return rs.getBoolean(column);
+        } catch (SQLException ignored) {
+            return def;
+        }
     }
 
     protected UUID parseUuid(String input) {

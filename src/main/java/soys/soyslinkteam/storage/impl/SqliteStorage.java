@@ -86,12 +86,22 @@ public class SqliteStorage extends SqlStorage {
                         + "joined_at INTEGER NOT NULL,"
                         + "last_seen INTEGER NOT NULL,"
                         + "chat_channel INTEGER NOT NULL DEFAULT 0,"
+                        + "voice_muted INTEGER NOT NULL DEFAULT 0,"
+                        + "voice_deafened INTEGER NOT NULL DEFAULT 0,"
                         + "PRIMARY KEY (team_id, player_uuid)"
                         + ")",
                 "CREATE INDEX IF NOT EXISTS idx_" + tablePrefix + "members_uuid"
                         + " ON " + membersTable() + " (player_uuid)",
                 "CREATE INDEX IF NOT EXISTS idx_" + tablePrefix + "teams_name"
                         + " ON " + teamsTable() + " (name)"
+        };
+    }
+
+    @Override
+    protected String[] getMigrationStatements() {
+        return new String[]{
+                "ALTER TABLE " + membersTable() + " ADD COLUMN voice_muted INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE " + membersTable() + " ADD COLUMN voice_deafened INTEGER NOT NULL DEFAULT 0"
         };
     }
 }

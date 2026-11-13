@@ -115,9 +115,19 @@ public class MysqlStorage extends SqlStorage {
                         + "joined_at BIGINT NOT NULL,"
                         + "last_seen BIGINT NOT NULL,"
                         + "chat_channel TINYINT(1) NOT NULL DEFAULT 0,"
+                        + "voice_muted TINYINT(1) NOT NULL DEFAULT 0,"
+                        + "voice_deafened TINYINT(1) NOT NULL DEFAULT 0,"
                         + "PRIMARY KEY (team_id, player_uuid),"
                         + "INDEX idx_player_uuid (player_uuid)"
                         + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        };
+    }
+
+    @Override
+    protected String[] getMigrationStatements() {
+        return new String[]{
+                "ALTER TABLE " + membersTable() + " ADD COLUMN voice_muted TINYINT(1) NOT NULL DEFAULT 0",
+                "ALTER TABLE " + membersTable() + " ADD COLUMN voice_deafened TINYINT(1) NOT NULL DEFAULT 0"
         };
     }
 

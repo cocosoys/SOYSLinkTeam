@@ -304,7 +304,9 @@ public class YamlStorage implements DataStorage {
                         TeamRole.parse(members.getString(key + ".role")),
                         members.getLong(key + ".joined-at", createdAt),
                         members.getLong(key + ".last-seen", createdAt),
-                        members.getBoolean(key + ".chat-channel", false)));
+                        members.getBoolean(key + ".chat-channel", false),
+                        members.getBoolean(key + ".voice-muted", false),
+                        members.getBoolean(key + ".voice-deafened", false)));
             }
         }
         team.clearDirty();

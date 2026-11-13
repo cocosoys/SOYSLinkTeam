@@ -44,6 +44,8 @@ public final class TeamYaml {
             config.set(path + ".joined-at", member.getJoinedAt());
             config.set(path + ".last-seen", member.getLastSeen());
             config.set(path + ".chat-channel", member.isChatChannel());
+            config.set(path + ".voice-muted", member.isVoiceMuted());
+            config.set(path + ".voice-deafened", member.isVoiceDeafened());
         }
     }
 }

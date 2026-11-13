@@ -1,9 +1,5 @@
 package soys.soyslinkteam.permission.impl;
 
-import net.luckperms.api.LuckPerms;
-import net.luckperms.api.LuckPermsProvider;
-import net.luckperms.api.model.user.User;
-import net.luckperms.api.query.QueryOptions;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import soys.soyslinkteam.SOYSLinkTeam;
@@ -37,7 +33,8 @@ public class VipPermissionProvider implements PermissionProvider {
     private final Map<String, Set<TeamAction>> allowActions = new HashMap<>();
 
     private volatile boolean enabled = false;
-    private volatile LuckPerms luckPerms;
+    /** LuckPerms 读取器（仅在 try 块内创建，缺失 LuckPerms 时为 null）。 */
+    private volatile TierLookup lookup;
 
     public VipPermissionProvider(SOYSLinkTeam plugin) {
         this.plugin = plugin;
@@ -101,22 +98,43 @@ public class VipPermissionProvider implements PermissionProvider {
 
     /**
      * 从 LuckPerms 读取玩家的 vip-tier 元数据值。
+     * <p>LuckPerms 缺失时返回 null，本 Provider 始终保持 PASS，不影响插件其它功能。</p>
      */
     private String getVipTier(Player player) {
         try {
-            if (luckPerms == null) {
-                luckPerms = LuckPermsProvider.get();
+            TierLookup current = lookup;
+            if (current == null) {
+                current = new TierLookup();
+                lookup = current;
             }
-            User user = luckPerms.getUserManager().getUser(player.getUniqueId());
+            return current.read(player);
+        } catch (Throwable t) {
+            // 含 NoClassDefFoundError：LuckPerms 未安装
+            return null;
+        }
+    }
+
+    /**
+     * LuckPerms API 隔离层：唯一允许出现 {@code net.luckperms.*} 类型的地方。
+     * 外层类不在字段/方法签名中引用 LuckPerms 类型，避免类链接阶段抛 NoClassDefFoundError。
+     */
+    private static final class TierLookup {
+
+        private volatile net.luckperms.api.LuckPerms luckPerms;
+
+        String read(Player player) {
+            net.luckperms.api.LuckPerms lp = luckPerms;
+            if (lp == null) {
+                lp = net.luckperms.api.LuckPermsProvider.get();
+                luckPerms = lp;
+            }
+            net.luckperms.api.model.user.User user = lp.getUserManager().getUser(player.getUniqueId());
             if (user == null) {
                 return null;
             }
             return user.getCachedData()
-                    .getMetaData(QueryOptions.defaultContextualOptions())
+                    .getMetaData(net.luckperms.api.query.QueryOptions.defaultContextualOptions())
                     .getMetaValue("vip-tier");
-        } catch (Throwable t) {
-            // LuckPerms 不可用或读取失败时静默返回 null
-            return null;
         }
     }
 }
