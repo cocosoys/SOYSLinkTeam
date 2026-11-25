@@ -103,7 +103,8 @@ public class VoiceController {
         List<VoiceMemberView> members = mgr != null
                 ? mgr.buildMemberViews(team) : Collections.<VoiceMemberView>emptyList();
 
-        String scheme = plugin.getConfigManager().isVoiceTlsEnabled() ? "wss" : "ws";
+        // 中继恒为明文 ws；公网 wss 由反向代理终止，scheme 以 public-url 为准（空则由前端按页面协议推断）
+        String scheme = plugin.getConfigManager().getVoiceWsScheme();
         int port = plugin.getConfigManager().getVoicePort();
         String publicUrl = plugin.getConfigManager().getVoicePublicUrl();
 

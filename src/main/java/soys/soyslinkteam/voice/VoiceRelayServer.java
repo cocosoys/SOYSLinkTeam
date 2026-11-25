@@ -20,17 +20,18 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * 队伍语音 WebSocket 中继（Phase 1 骨架，零外部依赖，纯 JDK 实现）。
+ * 队伍语音 WebSocket 中继（零外部依赖，纯 JDK 实现）。
  *
  * <p>职责：</p>
  * <ul>
  *   <li>在独立端口监听原始 TCP，自行完成 RFC6455 握手与帧编解码；</li>
  *   <li>握手阶段校验 {@link VoiceTicket}，校验失败立即断开（1008 POLICY_VIOLATION）；</li>
- *   <li>通过校验的连接按 playerUuid 登记，等待 Phase 2 接入 VoiceRoom 做转发/混音。</li>
+ *   <li>通过校验的连接按 playerUuid 登记，握手成功后交给 {@link VoiceSessionManager}
+ *       登记会话；音频二进制帧经 {@code sessionManager.relayAudio} 转发给同房间其他成员。</li>
  * </ul>
  *
- * <p>说明：Phase 1 仅做「传输 + 鉴权门禁」，音频帧暂不做转发（onBinary 留空），
- * 服务端不解码音频，CPU/延迟极低。</p>
+ * <p>说明：中继只做「传输 + 鉴权门禁 + 透明转发」，服务端不解码音频，CPU/延迟极低。
+ * 中继本身为明文 ws；公网 wss 由反向代理终止 TLS，服务端不做 TLS 终结。</p>
  */
 public class VoiceRelayServer {
 
@@ -49,7 +50,7 @@ public class VoiceRelayServer {
     private Thread acceptThread;
     private final Map<UUID, WsConnection> sessions = new ConcurrentHashMap<>();
 
-    /** Phase 2 会话编排器：握手成功登记、音频帧转发、断线注销（可空，降级为仅鉴权门禁）。 */
+    /** 会话编排器：握手成功登记、音频帧转发、断线注销（可空，降级为仅鉴权门禁）。 */
     private volatile VoiceSessionManager sessionManager;
 
     public VoiceRelayServer(JavaPlugin plugin, VoiceTicket ticket, String bindHost, int port) {
@@ -99,7 +100,7 @@ public class VoiceRelayServer {
         return running;
     }
 
-    /** Phase 2 将用此方法向某成员转发音频帧。 */
+    /** 向指定成员转发一帧音频（由会话编排器在 relay 时调用）。 */
     public void sendBinary(UUID playerUuid, byte[] data) {
         WsConnection conn = sessions.get(playerUuid);
         if (conn != null) {
@@ -112,7 +113,7 @@ public class VoiceRelayServer {
     }
 
     /**
-     * 接入 Phase 2 会话编排器。须在 {@link #start()} 之前调用，确保握手成功后即可登记会话。
+     * 接入会话编排器。须在 {@link #start()} 之前调用，确保握手成功后即可登记会话。
      */
     public void setSessionManager(VoiceSessionManager sessionManager) {
         this.sessionManager = sessionManager;
@@ -246,12 +247,12 @@ public class VoiceRelayServer {
                 } else if (opcode == 0x9) {          // ping -> pong
                     sendFrame(0xA, payload);
                 } else if (opcode == 0x1 || opcode == 0x2) {
-                    // 文本/二进制帧：Phase 2 经会话编排器做 relay 透明转发（带发送者信封）
+                    // 文本/二进制帧：经会话编排器做 relay 透明转发（带发送者信封）
                     if (sessionManager != null && payload.length > 0) {
                         sessionManager.relayAudio(playerUuid, teamId, payload);
                     }
                 }
-                // 其余 opcode（continuation 等）Phase 1 忽略
+                // 其余 opcode（continuation 等）忽略
             }
         }
 

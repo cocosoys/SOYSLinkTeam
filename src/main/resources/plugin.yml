@@ -54,6 +54,9 @@ permissions:
   soyslinkteam.chat:
     description: 允许使用队伍频道聊天（/steam chat）
     default: true
+  soyslinkteam.voice.use:
+    description: 允许使用队伍语音（网页端加入 / 收发音视频），网关层拦截
+    default: true
   soyslinkteam.chat.spy:
     description: 可旁听任意队伍的频道聊天
     default: op
@@ -64,6 +67,7 @@ permissions:
       soyslinkteam.use: true
       soyslinkteam.create: true
       soyslinkteam.join: true
+      soyslinkteam.voice.use: true
 
   # ============================================================
   #  队伍人数上限

@@ -1,0 +1,14 @@
+// SOYSLinkTeam 队伍 ERP 页面共用样式（原来写在西侧独立入口 App.vue 里，
+// 迁入标准 Vue 工程后由页面共用这一份）。
+// 注意：不定义导航样式——wujie 嵌入时导航由 MCERP 侧边栏提供，独立访问时用 RuoYi Layout 自带侧边栏。
+
+.sl-card {
+  background: #fff;
+  border-radius: 4px;
+  padding: 16px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
+}
+
+.sl-body {
+  padding: 16px;
+}

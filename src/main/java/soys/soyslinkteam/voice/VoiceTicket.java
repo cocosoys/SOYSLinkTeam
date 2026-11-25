@@ -14,8 +14,8 @@ import java.util.UUID;
  * 语音票据：HMAC-SHA256 签发的短期令牌。
  *
  * <p>形如 {@code <base64url(body)>.<base64url(hmac)>}，载荷含 teamId / playerUuid / exp。
- * 密钥在插件启用时随机生成（重启即失效），由 {@link VoiceRelayServer} 与（Phase 2）控制面
- * 共享同一实例，确保签发与校验使用同一密钥。</p>
+ * 密钥在插件启用时随机生成（重启即失效），由 {@link VoiceRelayServer} 与语音控制面
+ * （{@code VoiceController}）共享同一实例，确保签发与校验使用同一密钥。</p>
  */
 public class VoiceTicket {
 

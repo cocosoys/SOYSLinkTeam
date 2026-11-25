@@ -6,11 +6,22 @@ TODO.md
 # 插件内置网页资源必须随 jar 发布，不忽略（旧手写页面已下线，改为 dist 内置子应用）
 !src/main/resources/dist/*.html
 
-# 前端工程独立仓库（MCERP-Vue2-example），不纳入本插件仓库
-MCERP-Vue2-example/
+# 前端工程 web/ 已并入本仓库（不再作为独立仓库维护），其依赖与构建产物不入库
+web/node_modules/
+web/dist/
+web/_backup_*/
+
+# 前端页面模板必须入库（覆盖上方全局 *.html 忽略）
+!web/public/*.html
+!web/public/html/*.html
 
 # 调试日志与反编译临时产物
 build.exit
 build.log
+*.log
 jarcheck.txt
 com/
+
+# 构建/探测/截图产物（非源码，不入库）
+webprobe/
+_shots/

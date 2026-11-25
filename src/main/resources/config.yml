@@ -216,8 +216,9 @@ voice:
   port: 25566
   # 监听地址，0.0.0.0 表示接受所有网卡
   bind-host: 0.0.0.0
-  # 公网 / 反向代理场景下填写 wss://host:port 形式的外部可达地址；
-  # 留空则由前端根据 SOYS_CONTEXT 同主机 + 本端口自动推断
+  # 公网场景填写完整的外部可达地址，如 wss://voice.example.com:443。
+  # wss 由反向代理终止 TLS（中继本身为明文 ws，服务端不做 TLS  terminating）；
+  # 留空则由前端按当前页面协议（https→wss）+ 同主机 + 本端口自动推断。
   public-url: ''
   # 服务端处理模式：relay = 透明转发（默认，CPU 极低）
   mode: relay
@@ -227,8 +228,3 @@ voice:
   max-members: 16
   # 加入语音所需的权限节点（网关层拦截）
   require-permission: soyslinkteam.voice.use
-  # TLS（仅公网 wss 使用）
-  tls:
-    enabled: false
-    cert: ''
-    key: ''

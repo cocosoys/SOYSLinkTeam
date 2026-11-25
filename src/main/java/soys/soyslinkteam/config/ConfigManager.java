@@ -686,16 +686,25 @@ public class ConfigManager {
         return config.getString("voice.require-permission", "soyslinkteam.voice.use");
     }
 
-    /** 是否启用 wss（仅公网使用）。 */
-    public boolean isVoiceTlsEnabled() {
-        return config.getBoolean("voice.tls.enabled", false);
-    }
-
-    public String getVoiceTlsCert() {
-        return config.getString("voice.tls.cert", "");
-    }
-
-    public String getVoiceTlsKey() {
-        return config.getString("voice.tls.key", "");
+    /**
+     * 由 voice.public-url 推导浏览器应使用的 WS scheme。
+     *
+     * <p>中继恒为明文 ws，公网 wss 由反向代理终止，故服务端不再提供 TLS 开关。
+     * public-url 以 {@code wss://} 开头返回 {@code wss}，以 {@code ws://} 开头返回
+     * {@code ws}；留空或不带 scheme 时返回空串，由前端按当前页面协议推断。</p>
+     */
+    public String getVoiceWsScheme() {
+        String pub = getVoicePublicUrl();
+        if (pub == null || pub.trim().isEmpty()) {
+            return "";
+        }
+        String lower = pub.trim().toLowerCase();
+        if (lower.startsWith("wss://")) {
+            return "wss";
+        }
+        if (lower.startsWith("ws://")) {
+            return "ws";
+        }
+        return "";
     }
 }
