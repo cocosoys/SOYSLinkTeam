@@ -36,13 +36,13 @@ import java.util.logging.Logger;
 public class VoiceRelayServer {
 
     private static final String WS_MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
-    /** 单帧最大长度保护，防止恶意超长帧导致 OOM。 */
-    private static final long MAX_FRAME_LEN = 1_000_000L;
 
     private final JavaPlugin plugin;
     private final VoiceTicket ticket;
     private final String bindHost;
     private final int port;
+    /** 单帧最大长度保护，防止恶意超长帧导致 OOM（来源: runtime.voice.max-frame-bytes）。 */
+    private final long maxFrameBytes;
     private final Logger logger;
 
     private volatile boolean running = false;
@@ -54,10 +54,16 @@ public class VoiceRelayServer {
     private volatile VoiceSessionManager sessionManager;
 
     public VoiceRelayServer(JavaPlugin plugin, VoiceTicket ticket, String bindHost, int port) {
+        this(plugin, ticket, bindHost, port, 1_000_000L);
+    }
+
+    public VoiceRelayServer(JavaPlugin plugin, VoiceTicket ticket, String bindHost, int port,
+                            long maxFrameBytes) {
         this.plugin = plugin;
         this.ticket = ticket;
         this.bindHost = bindHost;
         this.port = port;
+        this.maxFrameBytes = maxFrameBytes > 0 ? maxFrameBytes : 1_000_000L;
         this.logger = plugin.getLogger();
     }
 
@@ -225,7 +231,7 @@ public class VoiceRelayServer {
                         len = (len << 8) | (in.read() & 0xFF);
                     }
                 }
-                if (len > MAX_FRAME_LEN) {
+                if (len > maxFrameBytes) {
                     sendClose(1009);
                     return;
                 }

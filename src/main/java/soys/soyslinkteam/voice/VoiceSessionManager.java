@@ -69,7 +69,8 @@ public class VoiceSessionManager {
             }
         }
         rooms.computeIfAbsent(teamId, VoiceRoom::new)
-                .add(new VoiceSession(playerUuid, teamId, muted, deafened));
+                .add(new VoiceSession(playerUuid, teamId, muted, deafened,
+                        plugin.getConfigManager().getVoiceSpeakingWindowMillis()));
         plugin.getLogger().info("语音会话已登记: " + playerUuid + " (团队 " + teamId + ")");
     }
 

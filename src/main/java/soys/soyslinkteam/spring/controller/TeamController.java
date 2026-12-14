@@ -1,5 +1,6 @@
 package soys.soyslinkteam.spring.controller;
 
+import soys.soyslinkteam.util.Permissions;
 import com.github.cocosoys.mc.soyshttpovermc.annotations.ApiName;
 import com.github.cocosoys.mc.soyshttpovermc.annotations.ApiPermission;
 import com.github.cocosoys.mc.soyshttpovermc.annotations.GetMapping;
@@ -20,7 +21,7 @@ import soys.soyslinkteam.spring.service.TeamService;
  * 队伍管理控制器：列表 / 详情 / 更换队长 / 解散 / 队伍配置。
  */
 @RequestMapping("/team")
-@ApiPermission("soyslinkteam.admin")
+@ApiPermission(Permissions.ADMIN)
 public class TeamController {
 
     private final TeamService teamService;

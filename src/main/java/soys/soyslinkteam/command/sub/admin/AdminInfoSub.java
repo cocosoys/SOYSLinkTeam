@@ -1,5 +1,6 @@
 package soys.soyslinkteam.command.sub.admin;
 
+import soys.soyslinkteam.util.Permissions;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
@@ -34,7 +35,7 @@ public class AdminInfoSub extends SubCommand {
 
     @Override
     public String getPermission() {
-        return "soyslinkteam.admin.inspect";
+        return Permissions.ADMIN_INSPECT;
     }
 
     @Override

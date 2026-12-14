@@ -1,5 +1,6 @@
 package soys.soyslinkteam.spring.support;
 
+import soys.soyslinkteam.util.Messages;
 import org.bukkit.Bukkit;
 import org.bukkit.potion.PotionEffectType;
 import soys.soyslinkteam.application.JoinApplication;
@@ -14,9 +15,10 @@ import soys.soyslinkteam.team.Team;
 import soys.soyslinkteam.team.TeamMember;
 import soys.soyslinkteam.web.WebLogManager;
 
-import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 
 /**
@@ -27,7 +29,8 @@ import java.util.List;
  */
 public final class TeamVoAssembler {
 
-    private static final SimpleDateFormat DATE_FMT = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+    /** 线程安全：DateTimeFormatter 不可变，可被多个 Web 请求线程并发复用。 */
+    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private TeamVoAssembler() {
     }
@@ -36,20 +39,20 @@ public final class TeamVoAssembler {
         if (millis <= 0) {
             return "";
         }
-        return DATE_FMT.format(new Date(millis));
+        return DATE_FMT.format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()));
     }
 
     public static String roleDisplay(String role) {
         if (role == null) {
-            return "成员";
+            return Messages.t("web.role.member", "成员");
         }
         switch (role) {
             case "LEADER":
-                return "队长";
+                return Messages.t("web.role.leader", "队长");
             case "ADMIN":
-                return "副队长";
+                return Messages.t("web.role.admin", "副队长");
             default:
-                return "成员";
+                return Messages.t("web.role.member", "成员");
         }
     }
 
@@ -71,7 +74,7 @@ public final class TeamVoAssembler {
 
     public static String formatDuration(long seconds) {
         if (seconds <= 0) {
-            return "已结束";
+            return Messages.t("web.duration.ended", "已结束");
         }
         long days = seconds / 86400;
         long hours = (seconds % 86400) / 3600;
@@ -79,18 +82,20 @@ public final class TeamVoAssembler {
         long secs = seconds % 60;
         StringBuilder sb = new StringBuilder();
         if (days > 0) {
-            sb.append(days).append("天");
+            sb.append(Messages.t("web.duration.days", "{0}天", days));
         }
         if (hours > 0) {
-            sb.append(hours).append("小时");
+            sb.append(Messages.t("web.duration.hours", "{0}小时", hours));
         }
         if (minutes > 0 && days == 0) {
-            sb.append(minutes).append("分");
+            sb.append(Messages.t("web.duration.minutes", "{0}分", minutes));
         }
         if (secs > 0 && days == 0 && hours == 0) {
-            sb.append(secs).append("秒");
+            sb.append(Messages.t("web.duration.seconds", "{0}秒", secs));
         }
-        return sb.length() == 0 ? "不足1秒" : sb.toString();
+        return sb.length() == 0
+                ? Messages.t("web.duration.under-one-second", "不足1秒")
+                : sb.toString();
     }
 
     public static String potionDisplayName(String effectKey) {

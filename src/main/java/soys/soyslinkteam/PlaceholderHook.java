@@ -1,5 +1,7 @@
 package soys.soyslinkteam;
 
+import soys.soyslinkteam.util.Messages;
+import soys.soyslinkteam.util.Constants;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.bukkit.OfflinePlayer;
 import soys.soyslinkteam.config.ConfigManager;
@@ -25,7 +27,7 @@ public class PlaceholderHook extends PlaceholderExpansion {
 
     @Override
     public String getIdentifier() {
-        return "soyslinkteam";
+        return Constants.PAPI_IDENTIFIER;
     }
 
     @Override
@@ -35,7 +37,8 @@ public class PlaceholderHook extends PlaceholderExpansion {
 
     @Override
     public String getVersion() {
-        return "1.0.0";
+        // 跟随插件实际版本（plugin.yml 的 ${project.version}），避免升级后 PAPI 元数据漂移
+        return plugin.getDescription().getVersion();
     }
 
     @Override
@@ -114,11 +117,11 @@ public class PlaceholderHook extends PlaceholderExpansion {
     private String defaultRole(TeamRole role) {
         switch (role) {
             case LEADER:
-                return "队长";
+                return Messages.t("web.role.leader", "队长");
             case ADMIN:
-                return "副队长";
+                return Messages.t("web.role.admin", "副队长");
             default:
-                return "队员";
+                return Messages.t("web.role.member-from", "队员");
         }
     }
 

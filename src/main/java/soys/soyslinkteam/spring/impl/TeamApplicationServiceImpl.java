@@ -1,5 +1,6 @@
 package soys.soyslinkteam.spring.impl;
 
+import soys.soyslinkteam.util.Messages;
 import com.github.cocosoys.mc.soyshttpovermc.util.AjaxResult;
 import com.github.cocosoys.mc.soyshttpovermc.web.ApiRequestContext;
 import soys.soyslinkteam.SOYSLinkTeam;
@@ -29,6 +30,11 @@ public class TeamApplicationServiceImpl implements TeamApplicationService {
         this.integration = integration;
     }
 
+    /** 取网页层文案：命中 language/web.* 用语言文件，缺失时回落原中文。 */
+    private String msg(String key, String fallback, Object... args) {
+        return plugin.getMessageManager().t(key, fallback, args);
+    }
+
     @Override
     public List<ApplicationVO> list(String teamId) {
         UUID id = parseId(teamId);
@@ -47,15 +53,17 @@ public class TeamApplicationServiceImpl implements TeamApplicationService {
         UUID teamId = parseId(dto.getTeamId());
         UUID playerId = parseId(dto.getPlayerId());
         if (teamId == null || playerId == null) {
-            return AjaxResult.error("参数不完整");
+            return AjaxResult.error(msg("web.common.bad-params", "参数不完整"));
         }
         ApplicationManager.ApproveResult result =
                 plugin.getApplicationManager().approve(teamId, playerId);
         if (result != ApplicationManager.ApproveResult.SUCCESS) {
             return AjaxResult.error(result.getMessage());
         }
-        integration.getLogManager().info(ctx.getPlayerName(), "申请审批",
-                "批准 " + dto.getPlayerName() + " 加入队伍", ctx.getIp());
+        integration.getLogManager().info(ctx.getPlayerName(),
+                msg("web.log.application", "申请审批"),
+                msg("web.log.application-approve", "批准 {0} 加入队伍", dto.getPlayerName()),
+                ctx.getIp());
         return AjaxResult.success(result.getMessage());
     }
 
@@ -64,7 +72,7 @@ public class TeamApplicationServiceImpl implements TeamApplicationService {
         UUID teamId = parseId(dto.getTeamId());
         UUID playerId = parseId(dto.getPlayerId());
         if (teamId == null || playerId == null) {
-            return AjaxResult.error("参数不完整");
+            return AjaxResult.error(msg("web.common.bad-params", "参数不完整"));
         }
         ApplicationManager.ApproveResult result =
                 plugin.getApplicationManager().deny(teamId, playerId, dto.getReason());
@@ -72,9 +80,10 @@ public class TeamApplicationServiceImpl implements TeamApplicationService {
             return AjaxResult.error(result.getMessage());
         }
         String reason = dto.getReason() == null ? "" : "：" + dto.getReason();
-        integration.getLogManager().info(ctx.getPlayerName(), "申请审批",
-                "拒绝申请" + reason, ctx.getIp());
-        return AjaxResult.success("已拒绝");
+        integration.getLogManager().info(ctx.getPlayerName(),
+                msg("web.log.application", "申请审批"),
+                msg("web.log.application-deny", "拒绝申请{0}", reason), ctx.getIp());
+        return AjaxResult.success(msg("web.application.denied", "已拒绝"));
     }
 
     private static UUID parseId(String text) {

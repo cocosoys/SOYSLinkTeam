@@ -15,21 +15,29 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public class VoiceSession {
 
-    /** 超过该时间窗口无音频帧，视为停止讲话。 */
-    private static final long SPEAKING_WINDOW_MILLIS = 1500L;
+    /** 超过该时间窗口无音频帧，视为停止讲话。默认 1500ms，可由 runtime.voice.speaking-window-millis 覆盖。 */
+    private static final long DEFAULT_SPEAKING_WINDOW_MILLIS = 1500L;
 
     private final UUID playerUuid;
     private final UUID teamId;
+    private final long speakingWindowMillis;
 
     private volatile boolean muted = false;
     private volatile boolean deafened = false;
     private final AtomicLong lastAudioTs = new AtomicLong(0L);
 
     public VoiceSession(UUID playerUuid, UUID teamId, boolean muted, boolean deafened) {
+        this(playerUuid, teamId, muted, deafened, DEFAULT_SPEAKING_WINDOW_MILLIS);
+    }
+
+    public VoiceSession(UUID playerUuid, UUID teamId, boolean muted, boolean deafened,
+                        long speakingWindowMillis) {
         this.playerUuid = playerUuid;
         this.teamId = teamId;
         this.muted = muted;
         this.deafened = deafened;
+        this.speakingWindowMillis = speakingWindowMillis > 0
+                ? speakingWindowMillis : DEFAULT_SPEAKING_WINDOW_MILLIS;
     }
 
     public UUID getPlayerUuid() {
@@ -63,6 +71,6 @@ public class VoiceSession {
 
     /** 是否在最近的发言窗口内有音频活动。 */
     public boolean isSpeaking() {
-        return System.currentTimeMillis() - lastAudioTs.get() < SPEAKING_WINDOW_MILLIS;
+        return System.currentTimeMillis() - lastAudioTs.get() < speakingWindowMillis;
     }
 }

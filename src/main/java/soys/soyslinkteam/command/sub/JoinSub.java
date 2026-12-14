@@ -1,5 +1,6 @@
 package soys.soyslinkteam.command.sub;
 
+import soys.soyslinkteam.util.Permissions;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import soys.soyslinkteam.SOYSLinkTeam;
@@ -33,7 +34,7 @@ public class JoinSub extends SubCommand {
 
     @Override
     public String getPermission() {
-        return "soyslinkteam.join";
+        return Permissions.JOIN;
     }
 
     @Override

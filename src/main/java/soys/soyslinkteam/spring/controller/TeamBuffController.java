@@ -1,5 +1,6 @@
 package soys.soyslinkteam.spring.controller;
 
+import soys.soyslinkteam.util.Permissions;
 import com.github.cocosoys.mc.soyshttpovermc.annotations.ApiName;
 import com.github.cocosoys.mc.soyshttpovermc.annotations.ApiPermission;
 import com.github.cocosoys.mc.soyshttpovermc.annotations.GetMapping;
@@ -17,7 +18,7 @@ import soys.soyslinkteam.spring.service.TeamBuffService;
  * 队伍增幅控制器：列表 / 添加 / 移除 / 可选项。
  */
 @RequestMapping("/buff")
-@ApiPermission("soyslinkteam.admin")
+@ApiPermission(Permissions.ADMIN)
 public class TeamBuffController {
 
     private final TeamBuffService buffService;

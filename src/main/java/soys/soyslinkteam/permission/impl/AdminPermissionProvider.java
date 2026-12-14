@@ -1,5 +1,6 @@
 package soys.soyslinkteam.permission.impl;
 
+import soys.soyslinkteam.util.Permissions;
 import org.bukkit.entity.Player;
 import soys.soyslinkteam.permission.PermissionProvider;
 import soys.soyslinkteam.permission.TeamAction;
@@ -18,8 +19,8 @@ public class AdminPermissionProvider implements PermissionProvider {
 
     public static final String ID = "admin";
 
-    private static final String MANAGE = "soyslinkteam.admin.manage";
-    private static final String BYPASS = "soyslinkteam.admin.bypass";
+    private static final String MANAGE = Permissions.ADMIN_MANAGE;
+    private static final String BYPASS = Permissions.ADMIN_BYPASS;
 
     @Override
     public String getId() {

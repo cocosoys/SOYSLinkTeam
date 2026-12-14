@@ -1,5 +1,6 @@
 package soys.soyslinkteam.team;
 
+import soys.soyslinkteam.util.Permissions;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.permissions.PermissionAttachmentInfo;
@@ -40,7 +41,7 @@ import java.util.logging.Level;
  */
 public class TeamManager {
 
-    private static final String SIZE_PERMISSION_PREFIX = "soyslinkteam.size.";
+    private static final String SIZE_PERMISSION_PREFIX = Permissions.SIZE_PREFIX;
 
     private final SOYSLinkTeam plugin;
 

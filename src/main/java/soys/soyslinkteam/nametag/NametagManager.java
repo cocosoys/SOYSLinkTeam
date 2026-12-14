@@ -1,5 +1,6 @@
 package soys.soyslinkteam.nametag;
 
+import soys.soyslinkteam.util.Constants;
 import com.comphenix.protocol.PacketType;
 import com.comphenix.protocol.ProtocolLibrary;
 import com.comphenix.protocol.ProtocolManager;
@@ -52,9 +53,9 @@ public class NametagManager implements Listener {
     private final Map<UUID, Boolean> active = new ConcurrentHashMap<>();
 
     /** 1.12.2 计分板队伍名上限 16 字符 */
-    private static final int TEAM_NAME_LIMIT = 16;
+    private static final int TEAM_NAME_LIMIT = Constants.NAMETAG_NAME_LIMIT;
     /** 1.12.2 前缀/后缀上限 16 字符（颜色码计 2） */
-    private static final int PREFIX_LIMIT = 16;
+    private static final int PREFIX_LIMIT = Constants.NAMETAG_PREFIX_LIMIT;
 
     public NametagManager(SOYSLinkTeam plugin) {
         this.plugin = plugin;

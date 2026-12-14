@@ -253,3 +253,92 @@ soyslinkteam.chat.disabled-feature: "{prefix}§c本服未开启队伍频道功�
 
 # -------------------- 帮助 --------------------
 soyslinkteam.help.player: "§8§m---------§r §b队伍指令 §8§m---------\n§8 • §f/{0} create <名称> §7- 创建队伍\n§8 • §f/{0} disband §7- 解散队伍\n§8 • §f/{0} invite <玩家> §7- 邀请玩家\n§8 • §f/{0} accept [队伍] §7- 接受邀请\n§8 • §f/{0} deny [队伍] §7- 拒绝邀请\n§8 • §f/{0} apply <队伍> [留言] §7- 申请加入队伍\n§8 • §f/{0} applications §7- 查看入队申请列表\n§8 • §f/{0} approve <玩家> §7- 批准入队申请\n§8 • §f/{0} reject <玩家> [理由] §7- 拒绝入队申请\n§8 • §f/{0} join <队伍> [口令] §7- 加入队伍\n§8 • §f/{0} leave §7- 退出队伍\n§8 • §f/{0} chat [on|off] §7- 队伍频道聊天\n§8 • §f/{0} kick <玩家> §7- 踢出成员\n§8 • §f/{0} transfer <玩家> §7- 转让队长\n§8 • §f/{0} promote <玩家> §7- 提升为副队长\n§8 • §f/{0} demote <玩家> §7- 降为普通队员\n§8 • §f/{0} info [队伍] §7- 查看队伍信息\n§8 • §f/{0} list [页码] §7- 查看队伍列表\n§8 • §f/{0} set §7- 队伍设置\n§8§m------------------------------"
+
+# ============================================================
+#  网页 / ERP 后台（Web 层返回文案与日志）
+# ------------------------------------------------------------
+#  这些键由 Spring 层通过 MessageManager.t() 读取，
+#  代码内保留同文中文作为缺键兜底，因此删掉本条也不会报错。
+# ============================================================
+web.common.bad-params: "参数不完整"
+
+# -------------------- 队伍管理 --------------------
+web.team.not-found: "队伍不存在"
+web.team.player-not-in-team: "该玩家不在队伍中"
+web.team.transfer-failed: "更换队长失败"
+web.team.transfer-success: "队长已更换"
+web.team.disband-blocked: "解散被取消（可能被其他插件拦截）"
+web.team.disband-success: "队伍已解散"
+web.team.name-invalid: "队伍名不合法"
+web.team.cost-format-invalid: "入队费用格式不正确"
+web.team.cost-over-max: "费用超过上限"
+web.team.config-saved: "配置已保存"
+web.team.changed.name: "名称：{0} → {1}"
+web.team.changed.open-on: "无条件加入：开启"
+web.team.changed.open-off: "无条件加入：关闭"
+web.team.changed.password-cleared: "口令：已清除"
+web.team.changed.password-updated: "口令：已更新"
+web.team.changed.cost-cleared: "入队费用：已清除"
+web.team.changed.cost: "入队费用：{0}"
+web.team.changed.notice: "公告已更新"
+
+# -------------------- 语音 --------------------
+web.voice.player-unresolved: "无法解析当前登录玩家"
+web.voice.not-in-team: "你不在任何队伍中"
+web.voice.not-in-team-join: "你不在任何队伍中，无法加入语音"
+web.voice.room-full: "语音房间已满（上限 {0} 人）"
+web.voice.team-missing: "队伍数据不存在"
+web.voice.left: "已离开语音"
+web.voice.not-member: "你不是该队伍成员"
+web.voice.muted: "已静音"
+web.voice.unmuted: "已取消静音"
+web.voice.deafened: "已聋听"
+web.voice.undeafened: "已取消聋听"
+
+# -------------------- 增幅 --------------------
+web.buff.missing-team-id: "缺少队伍 ID"
+web.buff.missing-effect: "缺少效果类型"
+web.buff.duration-over-max: "持续时间超过上限（{0} 秒）"
+web.buff.effect-not-found: "添加失败：药水效果类型不存在"
+web.buff.added: "增幅已添加"
+web.buff.not-found: "增幅不存在或已过期"
+web.buff.removed: "增幅已移除"
+
+# -------------------- 入队申请 --------------------
+web.application.denied: "已拒绝"
+
+# -------------------- 配置文件编辑 --------------------
+web.config.list-failed: "配置清单查询失败：{0}"
+web.config.load-failed: "配置读取失败：{0}"
+web.config.save-failed: "配置保存失败：{0}"
+web.config.file-missing: "配置文件不存在，请先启动一次插件生成默认配置: {0}"
+web.config.empty: "配置内容为空"
+web.config.saved: "已保存。执行 /{0} reload 热重载生效（部分存储/后端项需重启服务器）"
+web.config.file.config.name: "核心配置"
+web.config.file.config.desc: "通用设置、数据存储、占位符、指令、队伍语音等"
+
+# -------------------- 显示名 --------------------
+web.role.leader: "队长"
+web.role.admin: "副队长"
+web.role.member: "成员"
+web.role.member-from: "队员"
+
+# -------------------- 时长格式 --------------------
+web.duration.ended: "已结束"
+web.duration.days: "{0}天"
+web.duration.hours: "{0}小时"
+web.duration.minutes: "{0}分"
+web.duration.seconds: "{0}秒"
+web.duration.under-one-second: "不足1秒"
+
+# -------------------- 后台操作日志（action / detail） --------------------
+web.log.transfer-leader: "更换队长"
+web.log.disband-team: "解散队伍"
+web.log.disband-detail: "解散了队伍 {0}"
+web.log.team-config: "队伍配置"
+web.log.buff: "队伍增幅"
+web.log.buff-add-detail: "为 {0} 添加 {1} {2}，持续 {3}"
+web.log.buff-remove-detail: "移除 {0} 的增幅 {1}"
+web.log.application: "申请审批"
+web.log.application-approve: "批准 {0} 加入队伍"
+web.log.application-deny: "拒绝申请{0}"

@@ -1,5 +1,6 @@
 package soys.soyslinkteam.command.sub;
 
+import soys.soyslinkteam.util.Permissions;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import soys.soyslinkteam.SOYSLinkTeam;
@@ -39,7 +40,7 @@ public class InfoSub extends SubCommand {
 
     @Override
     public String getPermission() {
-        return "soyslinkteam.use";
+        return Permissions.USE;
     }
 
     @Override

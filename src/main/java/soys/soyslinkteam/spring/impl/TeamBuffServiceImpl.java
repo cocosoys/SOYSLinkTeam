@@ -34,6 +34,11 @@ public class TeamBuffServiceImpl implements TeamBuffService {
         this.integration = integration;
     }
 
+    /** 取网页层文案：命中 language/web.* 用语言文件，缺失时回落原中文。 */
+    private String msg(String key, String fallback, Object... args) {
+        return plugin.getMessageManager().t(key, fallback, args);
+    }
+
     @Override
     public List<BuffVO> list(String teamId) {
         UUID id = parseId(teamId);
@@ -51,7 +56,7 @@ public class TeamBuffServiceImpl implements TeamBuffService {
     public AjaxResult add(BuffAddDTO dto, ApiRequestContext ctx) {
         UUID teamId = parseId(dto.getTeamId());
         if (teamId == null) {
-            return AjaxResult.error("缺少队伍 ID");
+            return AjaxResult.error(msg("web.buff.missing-team-id", "缺少队伍 ID"));
         }
         BuffKind kind = BuffKind.fromId(dto.getKind());
         if (kind == null) {
@@ -59,7 +64,7 @@ public class TeamBuffServiceImpl implements TeamBuffService {
         }
         String effectKey = dto.getEffectKey();
         if (effectKey == null || effectKey.isEmpty()) {
-            return AjaxResult.error("缺少效果类型");
+            return AjaxResult.error(msg("web.buff.missing-effect", "缺少效果类型"));
         }
         int amplifier = dto.getAmplifier();
         long duration = dto.getDuration() == null
@@ -67,33 +72,38 @@ public class TeamBuffServiceImpl implements TeamBuffService {
 
         int maxDuration = plugin.getConfigManager().getBuffMaxDuration();
         if (maxDuration > 0 && duration > maxDuration) {
-            return AjaxResult.error("持续时间超过上限（" + maxDuration + " 秒）");
+            return AjaxResult.error(msg("web.buff.duration-over-max",
+                    "持续时间超过上限（{0} 秒）", maxDuration));
         }
 
         TeamBuff buff = plugin.getTeamBuffManager().addBuff(teamId, kind, effectKey,
                 dto.getDisplayName(), amplifier, duration, ctx.getPlayerName());
         if (buff == null) {
-            return AjaxResult.error("添加失败：药水效果类型不存在");
+            return AjaxResult.error(msg("web.buff.effect-not-found", "添加失败：药水效果类型不存在"));
         }
-        integration.getLogManager().info(ctx.getPlayerName(), "队伍增幅",
-                "为 " + teamName(teamId) + " 添加 " + TeamVoAssembler.potionDisplayName(effectKey)
-                        + " " + TeamVoAssembler.romanLevel(buff.getLevel())
-                        + "，持续 " + TeamVoAssembler.formatDuration(duration), ctx.getIp());
-        return AjaxResult.success("增幅已添加", TeamVoAssembler.toBuff(buff));
+        integration.getLogManager().info(ctx.getPlayerName(),
+                msg("web.log.buff", "队伍增幅"),
+                msg("web.log.buff-add-detail", "为 {0} 添加 {1} {2}，持续 {3}",
+                        teamName(teamId), TeamVoAssembler.potionDisplayName(effectKey),
+                        TeamVoAssembler.romanLevel(buff.getLevel()),
+                        TeamVoAssembler.formatDuration(duration)), ctx.getIp());
+        return AjaxResult.success(msg("web.buff.added", "增幅已添加"), TeamVoAssembler.toBuff(buff));
     }
 
     @Override
     public AjaxResult remove(BuffRemoveDTO dto, ApiRequestContext ctx) {
         UUID teamId = parseId(dto.getTeamId());
         if (teamId == null || dto.getBuffId() == null || dto.getBuffId().isEmpty()) {
-            return AjaxResult.error("参数不完整");
+            return AjaxResult.error(msg("web.common.bad-params", "参数不完整"));
         }
         if (!plugin.getTeamBuffManager().removeBuff(teamId, dto.getBuffId())) {
-            return AjaxResult.error("增幅不存在或已过期");
+            return AjaxResult.error(msg("web.buff.not-found", "增幅不存在或已过期"));
         }
-        integration.getLogManager().info(ctx.getPlayerName(), "队伍增幅",
-                "移除 " + teamName(teamId) + " 的增幅 " + dto.getBuffId(), ctx.getIp());
-        return AjaxResult.success("增幅已移除");
+        integration.getLogManager().info(ctx.getPlayerName(),
+                msg("web.log.buff", "队伍增幅"),
+                msg("web.log.buff-remove-detail", "移除 {0} 的增幅 {1}", teamName(teamId), dto.getBuffId()),
+                ctx.getIp());
+        return AjaxResult.success(msg("web.buff.removed", "增幅已移除"));
     }
 
     @Override

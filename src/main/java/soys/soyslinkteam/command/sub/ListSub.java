@@ -1,5 +1,6 @@
 package soys.soyslinkteam.command.sub;
 
+import soys.soyslinkteam.util.Permissions;
 import org.bukkit.command.CommandSender;
 import soys.soyslinkteam.SOYSLinkTeam;
 import soys.soyslinkteam.command.SubCommand;
@@ -33,7 +34,7 @@ public class ListSub extends SubCommand {
 
     @Override
     public String getPermission() {
-        return "soyslinkteam.use";
+        return Permissions.USE;
     }
 
     @Override

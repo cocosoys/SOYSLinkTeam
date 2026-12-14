@@ -1,15 +1,20 @@
 package soys.soyslinkteam.config;
 
+import soys.soyslinkteam.util.Permissions;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import soys.soyslinkteam.SOYSLinkTeam;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -23,7 +28,7 @@ import java.util.List;
 public class ConfigManager {
 
     /** 当前配置版本，旧配置会被自动迁移/补齐到该版本 */
-    public static final int CURRENT_CONFIG_VERSION = 3;
+    public static final int CURRENT_CONFIG_VERSION = 4;
 
     private final SOYSLinkTeam plugin;
     /** 主配置文件（config.yml） */
@@ -74,9 +79,14 @@ public class ConfigManager {
 
     /**
      * 检测并执行配置自动升级。
-     * <p>旧版 config.yml 缺少新版本字段时，从 jar 内默认配置补齐缺失键（不覆盖用户已有值），
-     * 升级完成后回写 {@code config-version} 并保存文件。</p>
-     * <p>注意：Bukkit 保存 YAML 时会丢失注释，该代价仅在一次性升级时产生。</p>
+     *
+     * <p>两条路径：</p>
+     * <ul>
+     *   <li><b>结构性迁移</b>（v1/v2 时代）：缺失段较多，沿用 Bukkit 序列化整文件重写，
+     *       原注释会丢失（历史机制，无法回避）；</li>
+     *   <li><b>v3 → v4</b>：仅新增一个独立的 {@code runtime} 顶层段，改为「文本追加 + 原子替换」，
+     *       原文件按行原样保留，注释零丢失。若文本写入失败则回退整文件重写并告警。</li>
+     * </ul>
      */
     private void upgradeConfig() {
         int version = config.getInt("config-version", 1);
@@ -85,22 +95,175 @@ public class ConfigManager {
         }
         plugin.getLogger().info("检测到旧版本配置文件 (v" + version + ")，正在自动升级到 v"
                 + CURRENT_CONFIG_VERSION + "...");
-        boolean changed = false;
+
+        // ---- 路径一：v1/v2 结构性迁移（沿用历史机制）----
+        boolean legacy = false;
         if (version < 2) {
-            changed |= migrateTo2();
+            legacy |= migrateTo2();
         }
         if (version < 3) {
-            changed |= migrateTo3();
+            legacy |= migrateTo3();
         }
-        if (changed) {
+        if (legacy) {
             config.set("config-version", CURRENT_CONFIG_VERSION);
             plugin.saveConfig();
-            plugin.getLogger().info("配置升级完成，已写入 config-version: "
-                    + CURRENT_CONFIG_VERSION + "（升级过程会丢失原文件注释，请知悉）。");
-        } else {
-            // 无需迁移也要推进版本号，避免每次启动重复检测
-            config.set("config-version", CURRENT_CONFIG_VERSION);
-            plugin.saveConfig();
+            plugin.getLogger().info("配置升级完成（v" + version + " → v" + CURRENT_CONFIG_VERSION
+                    + "）：本次为结构性迁移，原文件注释未能保留。");
+            return;
+        }
+
+        // ---- 路径二：v3 → v4，文本追加保留注释 ----
+        File file = new File(plugin.getDataFolder(), "config.yml");
+        backupOnce(file, version);
+        if (appendRuntimeSection(file)) {
+            plugin.reloadConfig();
+            this.config = plugin.getConfig();
+            plugin.getLogger().info("配置升级完成（v" + version + " → v" + CURRENT_CONFIG_VERSION
+                    + "）：已追加 runtime 段，原注释完整保留。");
+            return;
+        }
+
+        // ---- 兜底：文本写入失败，退回整文件重写 ----
+        FileConfiguration defaults = loadConfigDefaults();
+        if (defaults != null) {
+            supplementMissing(config, defaults, "");
+        }
+        config.set("config-version", CURRENT_CONFIG_VERSION);
+        plugin.saveConfig();
+        plugin.getLogger().warning("配置升级未能以文本方式写入，已回退整文件重写（原注释丢失）。"
+                + "如需恢复注释，可参考同目录下的 config.yml.v" + version + ".bak");
+    }
+
+    /** 升级前保留一份原始文件副本，仅首次生成，不覆盖已有备份。 */
+    private void backupOnce(File file, int version) {
+        if (!file.exists()) {
+            return;
+        }
+        File backup = new File(file.getParentFile(), "config.yml.v" + version + ".bak");
+        if (backup.exists()) {
+            return;
+        }
+        try {
+            Files.copy(file.toPath(), backup.toPath(), StandardCopyOption.COPY_ATTRIBUTES);
+        } catch (IOException e) {
+            plugin.getLogger().warning("备份旧配置失败（不影响升级）: " + e.getMessage());
+        }
+    }
+
+    /**
+     * v3 → v4：把 jar 内置 config.yml 的 {@code runtime} 段追加到用户文件末尾，
+     * 并把 {@code config-version} 就地改为 4。
+     *
+     * <p>之所以能安全「追加」：{@code runtime} 是全新顶层段，旧文件中必然不存在，
+     * 因此不会出现 YAML 重复键覆盖问题，也无需逐行解析缩进。</p>
+     *
+     * @return 是否成功写入
+     */
+    private boolean appendRuntimeSection(File file) {
+        if (!file.exists()) {
+            return false;
+        }
+        try {
+            List<String> lines = Files.readAllLines(file.toPath(), StandardCharsets.UTF_8);
+            List<String> out = new ArrayList<>(lines.size() + 40);
+            boolean versionRewritten = false;
+            for (String line : lines) {
+                if (!versionRewritten && line.matches("^config-version\\s*:.*")) {
+                    out.add("config-version: " + CURRENT_CONFIG_VERSION);
+                    versionRewritten = true;
+                } else {
+                    out.add(line);
+                }
+            }
+            if (!versionRewritten) {
+                out.add(0, "config-version: " + CURRENT_CONFIG_VERSION);
+            }
+            if (config.isConfigurationSection("runtime")) {
+                // 已有 runtime 段：只改写版本号即可
+            } else {
+                List<String> block = loadRuntimeSectionTemplate();
+                if (block.isEmpty()) {
+                    return false;
+                }
+                if (!out.isEmpty() && !out.get(out.size() - 1).trim().isEmpty()) {
+                    out.add("");
+                }
+                out.addAll(block);
+            }
+            writeAtomically(file, out);
+            return true;
+        } catch (IOException e) {
+            plugin.getLogger().warning("写入 config.yml 失败: " + e.getMessage());
+            return false;
+        }
+    }
+
+    /** 先写临时文件再原子替换，避免写一半断电留下损坏的 config.yml。 */
+    private void writeAtomically(File file, List<String> lines) throws IOException {
+        Path target = file.toPath();
+        Path tmp = target.resolveSibling(file.getName() + ".tmp");
+        Files.write(tmp, lines, StandardCharsets.UTF_8);
+        try {
+            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException atomicFailed) {
+            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    /**
+     * 从 jar 内置 config.yml 中截取 {@code runtime} 段（含段首注释块），用于文本追加。
+     */
+    private List<String> loadRuntimeSectionTemplate() {
+        List<String> block = new ArrayList<>();
+        try (InputStream stream = plugin.getResource("config.yml")) {
+            if (stream == null) {
+                return block;
+            }
+            BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(stream, StandardCharsets.UTF_8));
+            List<String> all = new ArrayList<>();
+            String line;
+            while ((line = reader.readLine()) != null) {
+                all.add(line);
+            }
+            int start = -1;
+            for (int i = 0; i < all.size(); i++) {
+                if (all.get(i).startsWith("runtime:")) {
+                    start = i;
+                    break;
+                }
+            }
+            if (start < 0) {
+                return block;
+            }
+            // 向前收集紧邻的注释 / 空行，作为段首视觉分隔
+            int head = start;
+            while (head > 0) {
+                String prev = all.get(head - 1);
+                if (prev.trim().isEmpty() || prev.startsWith("#")) {
+                    head--;
+                } else {
+                    break;
+                }
+            }
+            // 向后收集直到下一个顶层键
+            int end = start + 1;
+            while (end < all.size()) {
+                String cur = all.get(end);
+                if (!cur.isEmpty() && !cur.startsWith(" ") && !cur.startsWith("\t")
+                        && !cur.startsWith("#")) {
+                    break;
+                }
+                end++;
+            }
+            while (end > start + 1 && all.get(end - 1).trim().isEmpty()) {
+                end--;
+            }
+            return new ArrayList<>(all.subList(head, end));
+        } catch (IOException | RuntimeException e) {
+            plugin.getLogger().warning("读取内置 config.yml 模板失败: " + e.getMessage());
+            return block;
         }
     }
 
@@ -319,6 +482,17 @@ public class ConfigManager {
     /** 备份文件存放目录（相对于 plugins/SOYSLinkTeam/）。 */
     public String getBackupDirectory() {
         return config.getString("storage.backup.directory", "backups");
+    }
+
+    /**
+     * 增幅「运行态」文件（相对于 plugins/SOYSLinkTeam/）。
+     *
+     * <p>与增幅定义文件 {@code buff.yml} 区分：后者是管理员写的增幅配方，
+     * 本文件是当前正在生效的增幅倒计时/剩余时间，由插件自动读写。
+     * 默认保持 {@code buffs.yml} 以兼容旧数据；改名会导致当前运行态丢失。</p>
+     */
+    public String getBuffStateFile() {
+        return config.getString("storage.buff-state-file", "buffs.yml");
     }
 
     // ================================================================
@@ -683,7 +857,7 @@ public class ConfigManager {
 
     /** 加入语音所需权限节点（网关层拦截）。 */
     public String getVoiceRequirePermission() {
-        return config.getString("voice.require-permission", "soyslinkteam.voice.use");
+        return config.getString("voice.require-permission", Permissions.VOICE_USE);
     }
 
     /**
@@ -706,5 +880,37 @@ public class ConfigManager {
             return "ws";
         }
         return "";
+    }
+
+    // ================================================================
+    //  运行时参数（来源: config.yml 的 runtime 段，v4 新增）
+    // ----------------------------------------------------------------
+    //  默认值均等于 v3 及更早版本中的代码常量，未配置时行为完全不变。
+    // ================================================================
+
+    /** 语音票据有效期（毫秒），默认 300 秒。 */
+    public long getVoiceTicketTtlMillis() {
+        long seconds = config.getLong("runtime.voice.ticket-ttl-seconds", 300L);
+        return Math.max(1L, seconds) * 1000L;
+    }
+
+    /** 「正在讲话」判定窗口（毫秒），默认 1500 毫秒。 */
+    public long getVoiceSpeakingWindowMillis() {
+        return Math.max(200L, config.getLong("runtime.voice.speaking-window-millis", 1500L));
+    }
+
+    /** 语音单帧最大字节数，默认 1,000,000。 */
+    public long getVoiceMaxFrameBytes() {
+        return Math.max(1024L, config.getLong("runtime.voice.max-frame-bytes", 1_000_000L));
+    }
+
+    /** 关服时等待写入队列排空的秒数，默认 15 秒。 */
+    public long getStorageShutdownAwaitSeconds() {
+        return Math.max(1L, config.getLong("runtime.storage.shutdown-await-seconds", 15L));
+    }
+
+    /** 关服时等待镜像队列排空的秒数，默认 10 秒。 */
+    public long getStorageMirrorAwaitSeconds() {
+        return Math.max(1L, config.getLong("runtime.storage.mirror-await-seconds", 10L));
     }
 }

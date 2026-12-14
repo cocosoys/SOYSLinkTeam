@@ -1,5 +1,6 @@
 package soys.soyslinkteam.web;
 
+import soys.soyslinkteam.util.Constants;
 import com.github.cocosoys.mc.mcerp.ErpMenus;
 import com.github.cocosoys.mc.mcerp.McerpExpansion;
 import com.github.cocosoys.mc.soyshttpovermc.api.SoysHttpOverMcApi;
@@ -43,13 +44,13 @@ import java.util.List;
 public class TeamErpExpansion extends McerpExpansion {
 
     /** ERP 模块标识（文档约定：依赖 MCERP 注册的模块名带 {@code -ERP} 后缀）。 */
-    public static final String IDENTIFIER = "SOYSLinkTeam-ERP";
+    public static final String IDENTIFIER = Constants.ERP_MODULE_ID;
 
     /** owner 插件名兜底（API 未就绪时用；正常情况下经 {@link #getOwner()} 取真实插件名）。 */
     private static final String FALLBACK_PLUGIN = "SOYSLinkTeam";
 
     /** 前端 SPA 的顶层路由分组段（与 web/src/router/index.js 的 /soyslinkteam 分组对齐）。 */
-    private static final String ROUTE_SEGMENT = "soyslinkteam";
+    private static final String ROUTE_SEGMENT = Constants.WEB_ROUTE_SEGMENT;
 
     private final WebIntegration integration;
 

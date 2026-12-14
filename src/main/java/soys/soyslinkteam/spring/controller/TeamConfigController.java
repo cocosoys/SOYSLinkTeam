@@ -1,5 +1,6 @@
 package soys.soyslinkteam.spring.controller;
 
+import soys.soyslinkteam.util.Permissions;
 import com.github.cocosoys.mc.soyshttpovermc.annotations.ApiName;
 import com.github.cocosoys.mc.soyshttpovermc.annotations.ApiPermission;
 import com.github.cocosoys.mc.soyshttpovermc.annotations.GetMapping;
@@ -30,21 +31,21 @@ public class TeamConfigController {
     }
 
     @ApiName("配置文件清单")
-    @ApiPermission("soyslinkteam.admin")
+    @ApiPermission(Permissions.ADMIN)
     @GetMapping("/files")
     public AjaxResult files() {
         return configService.list();
     }
 
     @ApiName("配置文件读取")
-    @ApiPermission("soyslinkteam.admin")
+    @ApiPermission(Permissions.ADMIN)
     @GetMapping("/load")
     public AjaxResult load(@RequestParam(name = "file", required = true) String file) {
         return configService.load(file);
     }
 
     @ApiName("配置文件保存")
-    @ApiPermission("soyslinkteam.admin")
+    @ApiPermission(Permissions.ADMIN)
     @PostMapping("/save")
     public AjaxResult save(@RequestParam(name = "file", required = true) String file,
                            @RequestBody Map<String, Object> data) {

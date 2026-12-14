@@ -76,7 +76,8 @@ public class TeamBuffManager implements Listener {
 
     public void initialize() {
         shutdown();
-        this.storageFile = new File(plugin.getDataFolder(), "buffs.yml");
+        this.storageFile = new File(plugin.getDataFolder(),
+                plugin.getConfigManager().getBuffStateFile());
 
         registerProvider(new CommandAttributeBuffProvider(plugin));
 

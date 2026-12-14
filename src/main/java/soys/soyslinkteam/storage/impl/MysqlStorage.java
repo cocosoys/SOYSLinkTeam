@@ -19,6 +19,7 @@ public class MysqlStorage extends SqlStorage {
     private String jdbcUrl;
     private String username = "root";
     private String password = "";
+    private boolean allowEmptyPassword;
     private int keepAliveSeconds = 1800;
 
     public MysqlStorage(SOYSLinkTeam plugin) {
@@ -47,6 +48,12 @@ public class MysqlStorage extends SqlStorage {
 
         this.username = section.getString("username", "root");
         this.password = section.getString("password", "");
+        this.allowEmptyPassword = section.getBoolean("allow-empty-password", false);
+        if ((this.password == null || this.password.trim().isEmpty()) && !this.allowEmptyPassword) {
+            throw new IllegalStateException("[MySQL] 密码为空，已拒绝启用。"
+                    + "请在 config.yml 的 storage.backends.mysql.password 填写密码；"
+                    + "若确为无密码的本地测试库，请显式设置 allow-empty-password: true");
+        }
         this.tablePrefix = section.getString("table-prefix", "mc_slt_");
         this.keepAliveSeconds = section.getInt("keepalive-interval", 1800);
 

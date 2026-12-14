@@ -1,5 +1,6 @@
 package soys.soyslinkteam.spring.controller;
 
+import soys.soyslinkteam.util.Permissions;
 import com.github.cocosoys.mc.soyshttpovermc.annotations.ApiName;
 import com.github.cocosoys.mc.soyshttpovermc.annotations.ApiPermission;
 import com.github.cocosoys.mc.soyshttpovermc.annotations.GetMapping;
@@ -27,12 +28,12 @@ import java.util.logging.Level;
 /**
  * 队伍语音控制面（HTTP）：入会 / 离会 / 状态 / 静音 / 聋听。
  *
- * <p>鉴权由类级 {@code @ApiPermission("soyslinkteam.voice.use")} 在网关层统一拦截，
+ * <p>鉴权由类级 {@code @ApiPermission(Permissions.VOICE_USE)} 在网关层统一拦截，
  * 仅拥有权限的网页端用户可访问；队伍归属校验在 handler 内补充。
  * 控制面只做鉴权、签发票据与状态读写，音频流本身走独立 WS 中继（{@link VoiceSessionManager}）。</p>
  */
 @RequestMapping("/voice")
-@ApiPermission("soyslinkteam.voice.use")
+@ApiPermission(Permissions.VOICE_USE)
 public class VoiceController {
 
     private final SOYSLinkTeam plugin;
@@ -43,6 +44,11 @@ public class VoiceController {
 
     private VoiceSessionManager sessionManager() {
         return plugin.getVoiceSessionManager();
+    }
+
+    /** 取网页层文案：命中 language/web.* 用语言文件，缺失时回落原中文。 */
+    private String msg(String key, String fallback, Object... args) {
+        return plugin.getMessageManager().t(key, fallback, args);
     }
 
     /**
@@ -83,21 +89,21 @@ public class VoiceController {
     public AjaxResult join(ApiRequestContext ctx) {
         UUID uuid = resolveUuid(ctx);
         if (uuid == null) {
-            return AjaxResult.error("无法解析当前登录玩家");
+            return AjaxResult.error(msg("web.voice.player-unresolved", "无法解析当前登录玩家"));
         }
         UUID teamId = plugin.getTeamManager().getPlayerTeamId(uuid);
         if (teamId == null) {
-            return AjaxResult.error("你不在任何队伍中，无法加入语音");
+            return AjaxResult.error(msg("web.voice.not-in-team-join", "你不在任何队伍中，无法加入语音"));
         }
         // 房间人数上限校验（防止超额挤入）
         VoiceSessionManager mgr = sessionManager();
         int max = plugin.getConfigManager().getVoiceMaxMembers();
         if (mgr != null && max > 0 && mgr.getRoomSize(teamId) >= max) {
-            return AjaxResult.error("语音房间已满（上限 " + max + " 人）");
+            return AjaxResult.error(msg("web.voice.room-full", "语音房间已满（上限 {0} 人）", max));
         }
         Team team = loadTeam(teamId);
         if (team == null) {
-            return AjaxResult.error("队伍数据不存在");
+            return AjaxResult.error(msg("web.voice.team-missing", "队伍数据不存在"));
         }
         String ticket = plugin.getVoiceTicket().issue(teamId, uuid);
         List<VoiceMemberView> members = mgr != null
@@ -126,7 +132,7 @@ public class VoiceController {
     public AjaxResult leave(ApiRequestContext ctx) {
         UUID uuid = resolveUuid(ctx);
         if (uuid == null) {
-            return AjaxResult.error("无法解析当前登录玩家");
+            return AjaxResult.error(msg("web.voice.player-unresolved", "无法解析当前登录玩家"));
         }
         VoiceSessionManager mgr = sessionManager();
         if (mgr != null) {
@@ -135,7 +141,7 @@ public class VoiceController {
                 mgr.removeSession(uuid, teamId);
             }
         }
-        return AjaxResult.success("已离开语音");
+        return AjaxResult.success(msg("web.voice.left", "已离开语音"));
     }
 
     @ApiName("语音状态")
@@ -143,15 +149,15 @@ public class VoiceController {
     public AjaxResult status(ApiRequestContext ctx) {
         UUID uuid = resolveUuid(ctx);
         if (uuid == null) {
-            return AjaxResult.error("无法解析当前登录玩家");
+            return AjaxResult.error(msg("web.voice.player-unresolved", "无法解析当前登录玩家"));
         }
         UUID teamId = plugin.getTeamManager().getPlayerTeamId(uuid);
         if (teamId == null) {
-            return AjaxResult.error("你不在任何队伍中");
+            return AjaxResult.error(msg("web.voice.not-in-team", "你不在任何队伍中"));
         }
         Team team = loadTeam(teamId);
         if (team == null) {
-            return AjaxResult.error("队伍数据不存在");
+            return AjaxResult.error(msg("web.voice.team-missing", "队伍数据不存在"));
         }
         VoiceSessionManager mgr = sessionManager();
         List<VoiceMemberView> members = mgr != null
@@ -178,19 +184,19 @@ public class VoiceController {
     private AjaxResult setState(ApiRequestContext ctx, boolean mute, boolean value) {
         UUID uuid = resolveUuid(ctx);
         if (uuid == null) {
-            return AjaxResult.error("无法解析当前登录玩家");
+            return AjaxResult.error(msg("web.voice.player-unresolved", "无法解析当前登录玩家"));
         }
         UUID teamId = plugin.getTeamManager().getPlayerTeamId(uuid);
         if (teamId == null) {
-            return AjaxResult.error("你不在任何队伍中");
+            return AjaxResult.error(msg("web.voice.not-in-team", "你不在任何队伍中"));
         }
         Team team = loadTeam(teamId);
         if (team == null) {
-            return AjaxResult.error("队伍数据不存在");
+            return AjaxResult.error(msg("web.voice.team-missing", "队伍数据不存在"));
         }
         TeamMember member = team.getMember(uuid);
         if (member == null) {
-            return AjaxResult.error("你不是该队伍成员");
+            return AjaxResult.error(msg("web.voice.not-member", "你不是该队伍成员"));
         }
         // 更新持久化字段
         if (mute) {
@@ -215,8 +221,12 @@ public class VoiceController {
         data.put("muted", member.isVoiceMuted());
         data.put("deafened", member.isVoiceDeafened());
         if (mute) {
-            return AjaxResult.success(value ? "已静音" : "已取消静音", data);
+            return AjaxResult.success(value
+                    ? msg("web.voice.muted", "已静音")
+                    : msg("web.voice.unmuted", "已取消静音"), data);
         }
-        return AjaxResult.success(value ? "已聋听" : "已取消聋听", data);
+        return AjaxResult.success(value
+                ? msg("web.voice.deafened", "已聋听")
+                : msg("web.voice.undeafened", "已取消聋听"), data);
     }
 }

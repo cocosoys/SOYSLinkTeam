@@ -253,3 +253,92 @@ soyslinkteam.chat.disabled-feature: "{prefix}§cTeam channel feature is not enab
 
 # -------------------- Help --------------------
 soyslinkteam.help.player: "§8§m---------§r §bTeam Commands §8§m---------\n§8 • §f/{0} create <name> §7- Create a team\n§8 • §f/{0} disband §7- Disband your team\n§8 • §f/{0} invite <player> §7- Invite a player\n§8 • §f/{0} accept [team] §7- Accept an invite\n§8 • §f/{0} deny [team] §7- Decline an invite\n§8 • §f/{0} apply <team> [message] §7- Apply to join a team\n§8 • §f/{0} applications §7- View pending applications\n§8 • §f/{0} approve <player> §7- Approve an application\n§8 • §f/{0} reject <player> [reason] §7- Reject an application\n§8 • §f/{0} join <team> [password] §7- Join a team\n§8 • §f/{0} leave §7- Leave your team\n§8 • §f/{0} chat [on|off] §7- Team channel chat\n§8 • §f/{0} kick <player> §7- Kick a member\n§8 • §f/{0} transfer <player> §7- Transfer leadership\n§8 • §f/{0} promote <player> §7- Promote to co-leader\n§8 • §f/{0} demote <player> §7- Demote to member\n§8 • §f/{0} info [team] §7- View team info\n§8 • §f/{0} list [page] §7- View team list\n§8 • §f/{0} set §7- Team settings\n§8§m------------------------------"
+
+# ============================================================
+#  Web / ERP backend (response messages and audit log labels)
+# ------------------------------------------------------------
+#  Read by the Spring layer via MessageManager.t(); the code keeps
+#  the Chinese text as a fallback, so a missing key never breaks.
+# ============================================================
+web.common.bad-params: "Missing required parameters"
+
+# -------------------- Team management --------------------
+web.team.not-found: "Team not found"
+web.team.player-not-in-team: "That player is not in the team"
+web.team.transfer-failed: "Failed to transfer leadership"
+web.team.transfer-success: "Leadership transferred"
+web.team.disband-blocked: "Disband cancelled (possibly blocked by another plugin)"
+web.team.disband-success: "Team disbanded"
+web.team.name-invalid: "Invalid team name"
+web.team.cost-format-invalid: "Invalid entry fee format"
+web.team.cost-over-max: "Fee exceeds the configured cap"
+web.team.config-saved: "Configuration saved"
+web.team.changed.name: "Name: {0} -> {1}"
+web.team.changed.open-on: "Open join: enabled"
+web.team.changed.open-off: "Open join: disabled"
+web.team.changed.password-cleared: "Password: cleared"
+web.team.changed.password-updated: "Password: updated"
+web.team.changed.cost-cleared: "Entry fee: cleared"
+web.team.changed.cost: "Entry fee: {0}"
+web.team.changed.notice: "Notice updated"
+
+# -------------------- Voice --------------------
+web.voice.player-unresolved: "Unable to resolve the signed-in player"
+web.voice.not-in-team: "You are not in any team"
+web.voice.not-in-team-join: "You are not in any team, cannot join voice"
+web.voice.room-full: "Voice room is full (limit {0})"
+web.voice.team-missing: "Team data does not exist"
+web.voice.left: "Left voice"
+web.voice.not-member: "You are not a member of this team"
+web.voice.muted: "Muted"
+web.voice.unmuted: "Unmuted"
+web.voice.deafened: "Deafened"
+web.voice.undeafened: "Undeafened"
+
+# -------------------- Buffs --------------------
+web.buff.missing-team-id: "Missing team ID"
+web.buff.missing-effect: "Missing effect type"
+web.buff.duration-over-max: "Duration exceeds the limit ({0} seconds)"
+web.buff.effect-not-found: "Failed to add: potion effect type not found"
+web.buff.added: "Buff added"
+web.buff.not-found: "Buff does not exist or has expired"
+web.buff.removed: "Buff removed"
+
+# -------------------- Join applications --------------------
+web.application.denied: "Rejected"
+
+# -------------------- Config file editor --------------------
+web.config.list-failed: "Failed to list config files: {0}"
+web.config.load-failed: "Failed to read config: {0}"
+web.config.save-failed: "Failed to save config: {0}"
+web.config.file-missing: "Config file not found, start the plugin once to generate defaults: {0}"
+web.config.empty: "Config content is empty"
+web.config.saved: "Saved. Run /{0} reload to apply (some storage/backend options need a server restart)"
+web.config.file.config.name: "Core configuration"
+web.config.file.config.desc: "General settings, storage, placeholders, commands, team voice"
+
+# -------------------- Display names --------------------
+web.role.leader: "Leader"
+web.role.admin: "Co-leader"
+web.role.member: "Member"
+web.role.member-from: "Member"
+
+# -------------------- Duration format --------------------
+web.duration.ended: "Ended"
+web.duration.days: "{0}d"
+web.duration.hours: "{0}h"
+web.duration.minutes: "{0}m"
+web.duration.seconds: "{0}s"
+web.duration.under-one-second: "<1s"
+
+# -------------------- Audit log labels (action / detail) --------------------
+web.log.transfer-leader: "Transfer leadership"
+web.log.disband-team: "Disband team"
+web.log.disband-detail: "Disbanded team {0}"
+web.log.team-config: "Team configuration"
+web.log.buff: "Team buff"
+web.log.buff-add-detail: "Added {1} {2} to {0} for {3}"
+web.log.buff-remove-detail: "Removed buff {1} from {0}"
+web.log.application: "Application review"
+web.log.application-approve: "Approved {0} to join the team"
+web.log.application-deny: "Rejected application{0}"

@@ -37,7 +37,8 @@ public abstract class SqlStorage implements DataStorage {
     protected final SOYSLinkTeam plugin;
     protected final Object lock = new Object();
 
-    protected String tablePrefix = "slt_";
+    /** 表前缀兜底值，与 config.yml 中 mysql/sqlite 的 table-prefix 默认值保持一致。 */
+    protected String tablePrefix = "mc_slt_";
     protected volatile boolean available = false;
 
     private Connection connection;

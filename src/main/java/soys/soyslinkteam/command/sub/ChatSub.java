@@ -1,5 +1,6 @@
 package soys.soyslinkteam.command.sub;
 
+import soys.soyslinkteam.util.Permissions;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import soys.soyslinkteam.SOYSLinkTeam;
@@ -31,7 +32,7 @@ public class ChatSub extends SubCommand {
 
     @Override
     public String getPermission() {
-        return "soyslinkteam.chat";
+        return Permissions.CHAT;
     }
 
     @Override

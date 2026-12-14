@@ -1,5 +1,6 @@
 package soys.soyslinkteam.command.sub.admin;
 
+import soys.soyslinkteam.util.Permissions;
 import org.bukkit.command.CommandSender;
 import soys.soyslinkteam.SOYSLinkTeam;
 import soys.soyslinkteam.command.SubCommand;
@@ -28,7 +29,7 @@ public class AdminSaveSub extends SubCommand {
 
     @Override
     public String getPermission() {
-        return "soyslinkteam.admin.manage";
+        return Permissions.ADMIN_MANAGE;
     }
 
     @Override

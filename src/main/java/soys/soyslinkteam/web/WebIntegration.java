@@ -1,5 +1,6 @@
 package soys.soyslinkteam.web;
 
+import soys.soyslinkteam.util.Constants;
 import com.github.cocosoys.mc.soyshttpovermc.HttpOverMcPlugin;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.Plugin;
@@ -42,9 +43,9 @@ public class WebIntegration {
         this.logManager = new WebLogManager();
         this.logManager.setCapacity(plugin.getConfigManager().getWebLogCapacity());
 
-        Plugin httpPlugin = Bukkit.getPluginManager().getPlugin("SOYSHTTPOverMC");
+        Plugin httpPlugin = Bukkit.getPluginManager().getPlugin(Constants.HOST_PLUGIN);
         if (!(httpPlugin instanceof HttpOverMcPlugin) || !httpPlugin.isEnabled()) {
-            plugin.getLogger().info("未检测到 SOYSHTTPOverMC，网页管理功能停用。");
+            plugin.getLogger().info("未检测到 " + Constants.HOST_PLUGIN + "，网页管理功能停用。");
             return;
         }
         try {
@@ -74,8 +75,8 @@ public class WebIntegration {
         if (erpExpansion != null) {
             return;
         }
-        if (!Bukkit.getPluginManager().isPluginEnabled("MCERP")) {
-            plugin.getLogger().info("未检测到 MCERP，ERP 门户模块未登记（网页功能照常）。");
+        if (!Bukkit.getPluginManager().isPluginEnabled(Constants.ERP_PLUGIN)) {
+            plugin.getLogger().info("未检测到 " + Constants.ERP_PLUGIN + "，ERP 门户模块未登记（网页功能照常）。");
             return;
         }
         try {

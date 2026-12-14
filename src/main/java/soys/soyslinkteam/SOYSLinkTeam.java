@@ -1,5 +1,7 @@
 package soys.soyslinkteam;
 
+import soys.soyslinkteam.util.Messages;
+import soys.soyslinkteam.util.Constants;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 import soys.soyslinkteam.command.AdminCommand;
@@ -65,6 +67,8 @@ public final class SOYSLinkTeam extends JavaPlugin {
         try {
             configManager = new ConfigManager(this);
             messageManager = new MessageManager(this);
+            // 静态工具类（TeamVoAssembler / SltConfigFile 等）的文案读取门面
+            Messages.init(messageManager);
             nameValidator = new NameValidator(this);
             cooldownManager = new CooldownManager();
 
@@ -115,10 +119,11 @@ public final class SOYSLinkTeam extends JavaPlugin {
             // 队伍语音中继：在独立端口启动 WS 服务；会话编排器与控制面（VoiceController）协同
             if (configManager.isVoiceEnabled()) {
                 try {
-                    voiceTicket = new VoiceTicket();
+                    voiceTicket = new VoiceTicket(configManager.getVoiceTicketTtlMillis());
                     voiceSessionManager = new soys.soyslinkteam.voice.VoiceSessionManager(this);
                     voiceRelayServer = new VoiceRelayServer(this, voiceTicket,
-                            configManager.getVoiceBindHost(), configManager.getVoicePort());
+                            configManager.getVoiceBindHost(), configManager.getVoicePort(),
+                            configManager.getVoiceMaxFrameBytes());
                     voiceRelayServer.setSessionManager(voiceSessionManager);
                     voiceSessionManager.setRelayServer(voiceRelayServer);
                     voiceRelayServer.start();
@@ -190,8 +195,8 @@ public final class SOYSLinkTeam extends JavaPlugin {
     }
 
     private void registerCommands() {
-        registerCommand("steam", new TeamCommand(this));
-        registerCommand("teamadmin", new AdminCommand(this));
+        registerCommand(Constants.COMMAND_PLAYER, new TeamCommand(this));
+        registerCommand(Constants.COMMAND_ADMIN, new AdminCommand(this));
     }
 
     private void registerCommand(String name, CommandDispatcher dispatcher) {

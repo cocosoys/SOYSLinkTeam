@@ -1,5 +1,6 @@
 package soys.soyslinkteam.spring.controller;
 
+import soys.soyslinkteam.util.Permissions;
 import com.github.cocosoys.mc.soyshttpovermc.annotations.ApiName;
 import com.github.cocosoys.mc.soyshttpovermc.annotations.ApiPermission;
 import com.github.cocosoys.mc.soyshttpovermc.annotations.GetMapping;
@@ -17,7 +18,7 @@ import soys.soyslinkteam.spring.service.TeamApplicationService;
  * 入队申请审批控制器：列表 / 批准 / 拒绝。
  */
 @RequestMapping("/application")
-@ApiPermission("soyslinkteam.admin")
+@ApiPermission(Permissions.ADMIN)
 public class TeamApplicationController {
 
     private final TeamApplicationService applicationService;

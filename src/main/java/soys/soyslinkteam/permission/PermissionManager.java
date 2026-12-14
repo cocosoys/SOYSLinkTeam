@@ -1,5 +1,6 @@
 package soys.soyslinkteam.permission;
 
+import soys.soyslinkteam.util.Permissions;
 import org.bukkit.entity.Player;
 import soys.soyslinkteam.SOYSLinkTeam;
 import soys.soyslinkteam.permission.impl.AdminPermissionProvider;
@@ -153,15 +154,15 @@ public class PermissionManager {
      */
     public boolean isAdmin(Player player) {
         return player != null
-                && (player.hasPermission("soyslinkteam.admin")
-                || player.hasPermission("soyslinkteam.admin.manage"));
+                && (player.hasPermission(Permissions.ADMIN)
+                || player.hasPermission(Permissions.ADMIN_MANAGE));
     }
 
     /**
      * 玩家是否可以无视人数上限、冷却等限制。
      */
     public boolean canBypass(Player player) {
-        return player != null && player.hasPermission("soyslinkteam.admin.bypass");
+        return player != null && player.hasPermission(Permissions.ADMIN_BYPASS);
     }
 
     public List<PermissionProvider> getChain() {

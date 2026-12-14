@@ -1,5 +1,6 @@
 package soys.soyslinkteam.storage;
 
+import soys.soyslinkteam.util.Constants;
 import org.bukkit.scheduler.BukkitTask;
 import soys.soyslinkteam.SOYSLinkTeam;
 import soys.soyslinkteam.storage.impl.MysqlStorage;
@@ -146,12 +147,15 @@ public class StorageManager {
 
     private void shutdownInternal(boolean awaitWrites) {
         stopBackupTask();
+        long writeAwait = plugin.getConfigManager().getStorageShutdownAwaitSeconds();
+        long mirrorAwait = plugin.getConfigManager().getStorageMirrorAwaitSeconds();
         if (writeExecutor != null) {
             writeExecutor.shutdown();
             if (awaitWrites) {
                 try {
-                    if (!writeExecutor.awaitTermination(15, TimeUnit.SECONDS)) {
-                        plugin.getLogger().warning("存储写入队列未能在 15 秒内排空，部分数据可能丢失");
+                    if (!writeExecutor.awaitTermination(writeAwait, TimeUnit.SECONDS)) {
+                        plugin.getLogger().warning("存储写入队列未能在 " + writeAwait
+                                + " 秒内排空，部分数据可能丢失");
                         writeExecutor.shutdownNow();
                     }
                 } catch (InterruptedException e) {
@@ -165,8 +169,9 @@ public class StorageManager {
             mirrorExecutor.shutdown();
             if (awaitWrites) {
                 try {
-                    if (!mirrorExecutor.awaitTermination(10, TimeUnit.SECONDS)) {
-                        plugin.getLogger().warning("镜像写入队列未能在 10 秒内排空，部分镜像数据可能未同步");
+                    if (!mirrorExecutor.awaitTermination(mirrorAwait, TimeUnit.SECONDS)) {
+                        plugin.getLogger().warning("镜像写入队列未能在 " + mirrorAwait
+                                + " 秒内排空，部分镜像数据可能未同步");
                         mirrorExecutor.shutdownNow();
                     }
                 } catch (InterruptedException e) {
@@ -268,9 +273,10 @@ public class StorageManager {
                 plugin.getLogger().warning("创建备份目录失败: " + directory.getAbsolutePath());
                 return null;
             }
-            String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss").format(new Date());
+            String timestamp = new SimpleDateFormat(Constants.BACKUP_TIMESTAMP_FORMAT)
+                    .format(new Date());
             File target = new File(directory,
-                    storage.getType().getId() + "_" + timestamp + ".yml");
+                    Constants.backupFileName(storage.getType().getId(), timestamp));
             storage.snapshotTo(target);
             pruneBackups(directory);
             debug("已创建备份快照: " + target.getName());
@@ -287,7 +293,7 @@ public class StorageManager {
     private void pruneBackups(File directory) {
         int keepLast = plugin.getConfigManager().getBackupKeepLast();
         File[] files = directory.listFiles((dir, name)
-                -> name.matches("(yaml|sqlite|mysql)_\\d{8}_\\d{6}\\.yml"));
+                -> name.matches(Constants.BACKUP_FILE_REGEX));
         if (files == null || files.length <= keepLast) {
             return;
         }

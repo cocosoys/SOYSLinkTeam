@@ -1,5 +1,6 @@
 package soys.soyslinkteam.spring.impl;
 
+import soys.soyslinkteam.util.Constants;
 import com.github.cocosoys.mc.soyshttpovermc.platform.PlatformYaml;
 import com.github.cocosoys.mc.soyshttpovermc.util.AjaxResult;
 import com.github.cocosoys.mc.soyshttpovermc.util.ConfigUtil;
@@ -32,6 +33,11 @@ public class SltConfigServiceImpl implements SltConfigService {
         this.plugin = plugin;
     }
 
+    /** 取网页层文案：命中 language/web.* 用语言文件，缺失时回落原中文。 */
+    private String msg(String key, String fallback, Object... args) {
+        return plugin.getMessageManager().t(key, fallback, args);
+    }
+
     @Override
     public AjaxResult list() {
         try {
@@ -46,7 +52,7 @@ public class SltConfigServiceImpl implements SltConfigService {
             }
             return AjaxResult.success(rows);
         } catch (Throwable t) {
-            return AjaxResult.error("配置清单查询失败：" + t.getMessage());
+            return AjaxResult.error(msg("web.config.list-failed", "配置清单查询失败：{0}", t.getMessage()));
         }
     }
 
@@ -56,12 +62,12 @@ public class SltConfigServiceImpl implements SltConfigService {
             SltConfigFile f = requireFile(fileId);
             File file = resolve(f);
             if (!file.isFile()) {
-                return AjaxResult.error("配置文件不存在，请先启动一次插件生成默认配置: "
-                        + file.getPath());
+                return AjaxResult.error(msg("web.config.file-missing",
+                        "配置文件不存在，请先启动一次插件生成默认配置: {0}", file.getPath()));
             }
             return AjaxResult.success(ConfigUtil.toMap(PlatformYaml.load(file)));
         } catch (Throwable t) {
-            return AjaxResult.error("配置读取失败：" + t.getMessage());
+            return AjaxResult.error(msg("web.config.load-failed", "配置读取失败：{0}", t.getMessage()));
         }
     }
 
@@ -71,18 +77,20 @@ public class SltConfigServiceImpl implements SltConfigService {
             SltConfigFile f = requireFile(fileId);
             File file = resolve(f);
             if (!file.isFile()) {
-                return AjaxResult.error("配置文件不存在，请先启动一次插件生成默认配置: "
-                        + file.getPath());
+                return AjaxResult.error(msg("web.config.file-missing",
+                        "配置文件不存在，请先启动一次插件生成默认配置: {0}", file.getPath()));
             }
             if (data == null) {
-                return AjaxResult.error("配置内容为空");
+                return AjaxResult.error(msg("web.config.empty", "配置内容为空"));
             }
             PlatformYaml.save(ConfigUtil.toYaml(data), file);
             SltConfigSaveVo resp = SltConfigSaveVo.of(f.getFile(),
-                    "已保存。执行 /teamadmin reload 热重载生效（部分存储/后端项需重启服务器）");
+                    msg("web.config.saved",
+                            "已保存。执行 /{0} reload 热重载生效（部分存储/后端项需重启服务器）",
+                            Constants.COMMAND_ADMIN));
             return AjaxResult.success(resp);
         } catch (Throwable t) {
-            return AjaxResult.error("配置保存失败：" + t.getMessage());
+            return AjaxResult.error(msg("web.config.save-failed", "配置保存失败：{0}", t.getMessage()));
         }
     }
 

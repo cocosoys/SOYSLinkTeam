@@ -1,5 +1,6 @@
 package soys.soyslinkteam.spring.controller;
 
+import soys.soyslinkteam.util.Permissions;
 import com.github.cocosoys.mc.soyshttpovermc.annotations.ApiName;
 import com.github.cocosoys.mc.soyshttpovermc.annotations.ApiPermission;
 import com.github.cocosoys.mc.soyshttpovermc.annotations.GetMapping;
@@ -11,7 +12,7 @@ import soys.soyslinkteam.spring.service.TeamOverviewService;
  * ERP 概览控制器。
  */
 @RequestMapping("/overview")
-@ApiPermission("soyslinkteam.admin")
+@ApiPermission(Permissions.ADMIN)
 public class TeamOverviewController {
 
     private final TeamOverviewService overviewService;

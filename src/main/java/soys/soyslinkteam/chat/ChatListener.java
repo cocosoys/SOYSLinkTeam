@@ -1,5 +1,6 @@
 package soys.soyslinkteam.chat;
 
+import soys.soyslinkteam.util.Permissions;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -54,7 +55,7 @@ public class ChatListener implements Listener {
 
         // 管理员旁听（spy）
         for (Player viewer : Bukkit.getOnlinePlayers()) {
-            if (viewer.hasPermission("soyslinkteam.chat.spy")
+            if (viewer.hasPermission(Permissions.CHAT_SPY)
                     && !team.hasMember(viewer.getUniqueId())) {
                 viewer.sendMessage(Text.color("&8[spy] " + message));
             }

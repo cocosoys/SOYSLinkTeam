@@ -1,5 +1,6 @@
 package soys.soyslinkteam.command.sub.admin;
 
+import soys.soyslinkteam.util.Permissions;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import soys.soyslinkteam.SOYSLinkTeam;
@@ -31,7 +32,7 @@ public class AdminDisbandSub extends SubCommand {
 
     @Override
     public String getPermission() {
-        return "soyslinkteam.admin.manage";
+        return Permissions.ADMIN_MANAGE;
     }
 
     @Override

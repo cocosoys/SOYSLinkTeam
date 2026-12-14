@@ -1,5 +1,7 @@
 package soys.soyslinkteam.web;
 
+import soys.soyslinkteam.util.Constants;
+import soys.soyslinkteam.util.Permissions;
 import com.github.cocosoys.mc.soyshttpovermc.api.SoysExpansion;
 import soys.soyslinkteam.SOYSLinkTeam;
 import soys.soyslinkteam.spring.controller.TeamApplicationController;
@@ -36,10 +38,10 @@ import java.util.List;
 public class TeamWebExpansion extends SoysExpansion {
 
     /** 宿主注册表索引键 / 页面 tag（不参与 URL 拼接）。 */
-    public static final String IDENTIFIER = "soyslinkteam";
+    public static final String IDENTIFIER = Constants.WEB_ROUTE_SEGMENT;
 
     /** 管理后台权限节点（与 controller 类级 @ApiPermission 一致）。 */
-    public static final String PERM_ADMIN = "soyslinkteam.admin";
+    public static final String PERM_ADMIN = Permissions.ADMIN;
 
     private final WebIntegration integration;
 
