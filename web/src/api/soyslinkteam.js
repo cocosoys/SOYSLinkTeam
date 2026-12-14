@@ -1,6 +1,7 @@
 import axios from 'axios'
 import { Message } from 'element-ui'
 import soysContext from '@/soys/context'
+import errorCode from '@/utils/errorCode'
 
 // 轻量 axios：baseURL 走 SOYS 契约 apiBaseURL（由 window.SOYS_CONTEXT.apiFullPrefix 注入，生产 = /api/plugins/SOYSLinkTeam，大写、大小写敏感）
 const service = axios.create({
@@ -19,18 +20,35 @@ service.interceptors.request.use(config => {
   return config
 })
 
+// 响应拦截器：与 utils/request.js 保持同一套语义
+// 网关（SOYSHTTPOverMC ApiRegistry）对权限/限流等拒绝一律返回 HTTP 200 + 业务码信封，
+// 因此这里必须按「业务码 → 标准文案」映射，不能直接回显 res.data.msg（那是后端审计信息，
+// 形如「无权限访问: xxx（需要 soyslinkteam.admin）」）。
 service.interceptors.response.use(res => {
   const code = res.data.code || 200
   if (code === 200) return res.data
-  Message.error(res.data.msg || '请求失败')
-  return Promise.reject(new Error(res.data.msg || 'error'))
+  // 401：会话失效 → 复用主插件 SoysAuth 登录窗（与 utils/request.js 行为一致）
+  if (code === 401) {
+    if (typeof window !== 'undefined' && window.SoysAuth) window.SoysAuth.openLogin()
+    return Promise.reject(new Error(errorCode['401']))
+  }
+  // 403：已登录但无权限 → 只给标准文案，不暴露 apiName / 权限节点
+  if (code === 403) {
+    Message.warning(errorCode['403'])
+    return Promise.reject(new Error(errorCode['403']))
+  }
+  const msg = errorCode[code] || res.data.msg || errorCode['default']
+  Message.error(msg)
+  return Promise.reject(new Error(msg))
 }, error => {
   const status = error.response && error.response.status
   if (status === 401 || status === 403) {
-    if (window.SoysAuth) window.SoysAuth.openLogin()
+    if (typeof window !== 'undefined' && window.SoysAuth) window.SoysAuth.openLogin()
     return Promise.reject(error)
   }
-  Message.error((error.response && error.response.data && error.response.data.msg) || '网络异常')
+  const msg = errorCode[status] ||
+    (error.response && error.response.data && error.response.data.msg) || '网络异常'
+  Message.error(msg)
   return Promise.reject(error)
 })
 

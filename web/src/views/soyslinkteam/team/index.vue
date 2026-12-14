@@ -4,7 +4,12 @@
       <el-input v-model="keyword" placeholder="搜索队伍名/队长" style="width:260px" clearable
                 @keyup.enter.native="load(1)" @clear="load(1)" />
       <el-button type="primary" icon="el-icon-search" style="margin-left:8px" @click="load(1)">查询</el-button>
+      <el-button style="margin-left:8px" icon="el-icon-magic-stick"
+                 @click="$router.push('/soyslinkteam/portal/my-team')">玻璃版门户</el-button>
     </div>
+
+    <el-alert v-if="!canManageBuff" type="info" :closable="false" show-icon style="margin-bottom:12px"
+              title="当前账号缺少 soyslinkteam.admin，队伍增幅入口不可用（列表与只读信息仍可查看）" />
 
     <el-table :data="rows" v-loading="loading" border size="small">
       <el-table-column prop="name" label="队伍名" width="140" />
@@ -23,7 +28,7 @@
       <el-table-column label="操作" width="320">
         <template slot-scope="s">
           <el-button size="mini" type="text" @click="openConfig(s.row)">配置</el-button>
-          <el-button size="mini" type="text" @click="openBuff(s.row)">队伍增幅</el-button>
+          <el-button v-hasPermi="['soyslinkteam.admin']" size="mini" type="text" @click="openBuff(s.row)">队伍增幅</el-button>
           <el-button size="mini" type="text" @click="openApp(s.row)">申请列表</el-button>
           <el-button size="mini" type="text" @click="openTransfer(s.row)">更换队长</el-button>
           <el-button size="mini" type="text" style="color:#f56c6c" @click="doDisband(s.row)">解散</el-button>
@@ -132,6 +137,12 @@ export default {
     }
   },
   created() { this.load(1); this.loadOptions() },
+  computed: {
+    // 增幅相关端点（/buff/*）为类级 @ApiPermission("soyslinkteam.admin")，无权限者不应发起请求
+    canManageBuff() {
+      return this.$auth ? this.$auth.hasPermi('soyslinkteam.admin') : false
+    }
+  },
   methods: {
     load(p) {
       this.page = p || 1
@@ -141,6 +152,8 @@ export default {
         .finally(() => { this.loading = false })
     },
     loadOptions() {
+      // 无 admin 权限时不预取增幅可选项，避免页面首屏就弹出「无权限访问」提示
+      if (!this.canManageBuff) return
       api.get('/buff/options').then(r => { this.potionOptions = (r.data && r.data.potions) || [] })
     },
     openConfig(row) {
@@ -153,6 +166,10 @@ export default {
       })
     },
     openBuff(row) {
+      if (!this.canManageBuff) {
+        this.$message.warning('当前操作没有权限')
+        return
+      }
       this.buffTeam = row; this.buffVisible = true; this.buffs = []
       api.get('/buff/list', { params: { teamId: row.id } }).then(r => { this.buffs = r.data || [] })
     },

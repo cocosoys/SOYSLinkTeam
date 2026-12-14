@@ -120,6 +120,9 @@ export const constantRoutes = [
  */
 const slRouteBindings = {
   [routeRoot]: { component: Layout, name: 'SlRoot' },
+  // 玩家向玻璃门户（独立全屏 Layout：wujie 下 EmptyLayout 本就无外壳，独立访问时也不套 RuoYi 侧边栏）
+  [routeRoot + '/portal']: { component: EmptyLayout, name: 'SlPortal' },
+  [routeRoot + '/portal/my-team']: { component: () => import('@/views/soyslinkteam/portal/MyTeam'), name: 'SlPortalMyTeam' },
   [routeRoot + '/overview']: { component: () => import('@/views/soyslinkteam/overview/index'), name: 'SlOverview' },
   [routeRoot + '/team']: { component: () => import('@/views/soyslinkteam/team/index'), name: 'SlTeam' },
   [routeRoot + '/buff']: { component: () => import('@/views/soyslinkteam/buff/index'), name: 'SlBuff' },
