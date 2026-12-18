@@ -175,7 +175,7 @@
         <dependency>
             <groupId>com.github.cocosoys.mc</groupId>
             <artifactId>MCERP</artifactId>
-            <version>1.5.0</version>
+            <version>1.5.2</version>
             <scope>provided</scope>
         </dependency>
 
