@@ -156,13 +156,13 @@
         <dependency>
             <groupId>com.github.cocosoys.mc</groupId>
             <artifactId>soyshttpovermc-core</artifactId>
-            <version>1.5.0</version>
+            <version>1.5.2</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>com.github.cocosoys.mc</groupId>
             <artifactId>soyshttpovermc-common</artifactId>
-            <version>1.5.0</version>
+            <version>1.5.2</version>
             <scope>provided</scope>
         </dependency>
 

@@ -43,6 +43,9 @@ public class TeamWebExpansion extends SoysExpansion {
     /** 管理后台权限节点（与 controller 类级 @ApiPermission 一致）。 */
     public static final String PERM_ADMIN = Permissions.ADMIN;
 
+    /** 前端 SPA 的顶层路由分组段（与 {@link TeamErpExpansion} 的 pageDirRoot 及 web/src/router/index.js 对齐）。 */
+    private static final String ROUTE_SEGMENT = Constants.WEB_ROUTE_SEGMENT;
+
     private final WebIntegration integration;
 
     public TeamWebExpansion(WebIntegration integration) {
@@ -96,5 +99,39 @@ public class TeamWebExpansion extends SoysExpansion {
     @Override
     protected String resourceRoot() {
         return "dist";
+    }
+
+    // ================================================================
+    //  扩展声明页（SOYSHTTPOverMC 1.5.2+：插件自声明可打开的 SPA 页面）
+    // ================================================================
+
+    /**
+     * 自声明本扩展的可打开页面（{@code /soyshttp pages} 默认视图只列各扩展声明的页面）。
+     *
+     * <p>本插件的前端是 Vue SPA，下列页面是 dist 内 vue-router 的 history 路由（非物理文件），
+     * 由 {@code SoysExpansion.spaFallback()}（默认 true）兜底回退到 index.html。
+     * {@link #declarePage(String, String)} 会自动补 {@code /web/plugins/SOYSLinkTeam} 前缀，
+     * 例如 {@code /soyslinkteam/portal/my-team} 最终登记为
+     * {@code /web/plugins/SOYSLinkTeam/soyslinkteam/portal/my-team}；owner 与来源 tag
+     * {@code expansion:soyslinkteam} 由框架自动附加，{@link #unregisterPages()} 经
+     * {@code unregisterByTag(tag)} 统一卸载，无需手写注销逻辑。</p>
+     *
+     * <p>路由清单必须与 {@code web/src/router/index.js} 的 {@code slRouteBindings} 保持一致
+     * （{@code /portal} 只是空壳布局父路由，真正可打开的玩家页面是其子路由 {@code /portal/my-team}）。
+     * 声明页仅用于检索展示，不参与内容伺服、缓存与权限判定。</p>
+     */
+    @Override
+    protected void registerDeclaredPages() {
+        // 玩家侧：玻璃版队伍门户（独立全屏页面，队伍列表页「玻璃版门户」入口可直接打开）
+        declarePage("/" + ROUTE_SEGMENT + "/portal/my-team", "队伍门户 · 我的队伍（玩家侧页面）");
+        // 管理侧：MCERP 菜单对应的管理后台 SPA 页面
+        declarePage("/" + ROUTE_SEGMENT + "/overview", "队伍管理后台 · 管理概览");
+        declarePage("/" + ROUTE_SEGMENT + "/team", "队伍管理后台 · 队伍管理");
+        declarePage("/" + ROUTE_SEGMENT + "/buff", "队伍管理后台 · 队伍增幅");
+        declarePage("/" + ROUTE_SEGMENT + "/application", "队伍管理后台 · 申请审批");
+        declarePage("/" + ROUTE_SEGMENT + "/settings", "队伍管理后台 · 系统设置");
+        declarePage("/" + ROUTE_SEGMENT + "/log", "队伍管理后台 · 操作日志");
+        declarePage("/" + ROUTE_SEGMENT + "/voice", "队伍管理后台 · 队伍语音");
+        declarePage("/" + ROUTE_SEGMENT + "/config", "队伍管理后台 · 插件配置");
     }
 }
