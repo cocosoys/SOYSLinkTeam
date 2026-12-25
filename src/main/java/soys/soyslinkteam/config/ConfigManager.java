@@ -78,60 +78,80 @@ public class ConfigManager {
     // ================================================================
 
     /**
-     * 检测并执行配置自动升级。
+     * 检测并执行配置自动升级与缺键自愈。
      *
      * <p>两条路径：</p>
      * <ul>
-     *   <li><b>结构性迁移</b>（v1/v2 时代）：缺失段较多，沿用 Bukkit 序列化整文件重写，
-     *       原注释会丢失（历史机制，无法回避）；</li>
-     *   <li><b>v3 → v4</b>：仅新增一个独立的 {@code runtime} 顶层段，改为「文本追加 + 原子替换」，
-     *       原文件按行原样保留，注释零丢失。若文本写入失败则回退整文件重写并告警。</li>
+     *   <li><b>结构性迁移</b>（v1/v2 时代）：沿用 Bukkit 序列化整文件重写（注释丢失为历史已知行为），
+     *       随后再跑一次下方文本补齐兜底；</li>
+     *   <li><b>v3 → v4 与「已标 v4 但磁盘漏键」自愈</b>：一律基于磁盘文本（不读带 defaults 的内存 config）
+     *       做幂等补齐——追加缺失的顶层 {@code runtime} 段，并在 {@code storage} 段内部插入缺失的
+     *       {@code buff-state-file} 与 {@code storage.backends.mysql.allow-empty-password} 子键，
+     *       原文件其余行与注释原样保留。仅当父段结构异常无法安全文本插入时才回退 YAML 重写兜底。</li>
      * </ul>
      */
     private void upgradeConfig() {
-        int version = config.getInt("config-version", 1);
-        if (version >= CURRENT_CONFIG_VERSION) {
+        File file = new File(plugin.getDataFolder(), "config.yml");
+        if (!file.exists()) {
             return;
         }
-        plugin.getLogger().info("检测到旧版本配置文件 (v" + version + ")，正在自动升级到 v"
-                + CURRENT_CONFIG_VERSION + "...");
+        int version = config.getInt("config-version", 1);
 
-        // ---- 路径一：v1/v2 结构性迁移（沿用历史机制）----
-        boolean legacy = false;
-        if (version < 2) {
-            legacy |= migrateTo2();
-        }
+        // ---- 1. v1/v2 结构性迁移（历史机制）----
         if (version < 3) {
-            legacy |= migrateTo3();
-        }
-        if (legacy) {
+            plugin.getLogger().info("检测到旧版本配置文件 (v" + version + ")，正在执行结构性迁移...");
+            backupOnce(file, version);
+            if (version < 2) {
+                migrateTo2();
+            }
+            migrateTo3();
             config.set("config-version", CURRENT_CONFIG_VERSION);
             plugin.saveConfig();
-            plugin.getLogger().info("配置升级完成（v" + version + " → v" + CURRENT_CONFIG_VERSION
-                    + "）：本次为结构性迁移，原文件注释未能保留。");
-            return;
-        }
-
-        // ---- 路径二：v3 → v4，文本追加保留注释 ----
-        File file = new File(plugin.getDataFolder(), "config.yml");
-        backupOnce(file, version);
-        if (appendRuntimeSection(file)) {
             plugin.reloadConfig();
             this.config = plugin.getConfig();
-            plugin.getLogger().info("配置升级完成（v" + version + " → v" + CURRENT_CONFIG_VERSION
-                    + "）：已追加 runtime 段，原注释完整保留。");
-            return;
+            plugin.getLogger().info("结构迁移完成：原文件注释未能保留。");
         }
 
-        // ---- 兜底：文本写入失败，退回整文件重写 ----
+        // ---- 2. 幂等文本补齐（v3→v4 升级 + 已标 v4 残缺文件自愈共用）----
+        List<String> template = loadTemplateLines();
+        if (template.isEmpty()) {
+            fallbackYamlUpgrade(file, version, "无法读取内置 config.yml 模板");
+            return;
+        }
+        try {
+            List<String> diskLines = Files.readAllLines(file.toPath(), StandardCharsets.UTF_8);
+            V4PatchResult patch = patchV4Text(diskLines, template);
+            if (patch.applied.isEmpty() && !patch.needsFallback) {
+                return; // 文件已齐全，零写入
+            }
+            backupOnce(file, version);
+            if (patch.needsFallback) {
+                fallbackYamlUpgrade(file, version, "部分父级配置段缺失，无法安全按文本定位子键");
+                return;
+            }
+            writeAtomically(file, patch.lines);
+            plugin.reloadConfig();
+            this.config = plugin.getConfig();
+            plugin.getLogger().info("配置补齐完成（v" + version + " → v" + CURRENT_CONFIG_VERSION
+                    + "），已写入缺失项 " + patch.applied + "，原配置与注释保持不变。");
+        } catch (IOException e) {
+            fallbackYamlUpgrade(file, version, "文本方式写入失败: " + e.getMessage());
+        }
+    }
+
+    /** 文本补齐无法安全定位时的兜底：按忽略 defaults 的真实存在性补键并重写文件。 */
+    private void fallbackYamlUpgrade(File file, int version, String reason) {
+        backupOnce(file, version);
         FileConfiguration defaults = loadConfigDefaults();
         if (defaults != null) {
             supplementMissing(config, defaults, "");
         }
         config.set("config-version", CURRENT_CONFIG_VERSION);
         plugin.saveConfig();
-        plugin.getLogger().warning("配置升级未能以文本方式写入，已回退整文件重写（原注释丢失）。"
-                + "如需恢复注释，可参考同目录下的 config.yml.v" + version + ".bak");
+        plugin.reloadConfig();
+        this.config = plugin.getConfig();
+        plugin.getLogger().warning("配置升级回退为整文件重写（" + reason + "），原注释未保留；"
+                + "原文件已备份为 config.yml.v" + version + ".bak。");
     }
 
     /** 升级前保留一份原始文件副本，仅首次生成，不覆盖已有备份。 */
@@ -150,56 +170,8 @@ public class ConfigManager {
         }
     }
 
-    /**
-     * v3 → v4：把 jar 内置 config.yml 的 {@code runtime} 段追加到用户文件末尾，
-     * 并把 {@code config-version} 就地改为 4。
-     *
-     * <p>之所以能安全「追加」：{@code runtime} 是全新顶层段，旧文件中必然不存在，
-     * 因此不会出现 YAML 重复键覆盖问题，也无需逐行解析缩进。</p>
-     *
-     * @return 是否成功写入
-     */
-    private boolean appendRuntimeSection(File file) {
-        if (!file.exists()) {
-            return false;
-        }
-        try {
-            List<String> lines = Files.readAllLines(file.toPath(), StandardCharsets.UTF_8);
-            List<String> out = new ArrayList<>(lines.size() + 40);
-            boolean versionRewritten = false;
-            for (String line : lines) {
-                if (!versionRewritten && line.matches("^config-version\\s*:.*")) {
-                    out.add("config-version: " + CURRENT_CONFIG_VERSION);
-                    versionRewritten = true;
-                } else {
-                    out.add(line);
-                }
-            }
-            if (!versionRewritten) {
-                out.add(0, "config-version: " + CURRENT_CONFIG_VERSION);
-            }
-            if (config.isConfigurationSection("runtime")) {
-                // 已有 runtime 段：只改写版本号即可
-            } else {
-                List<String> block = loadRuntimeSectionTemplate();
-                if (block.isEmpty()) {
-                    return false;
-                }
-                if (!out.isEmpty() && !out.get(out.size() - 1).trim().isEmpty()) {
-                    out.add("");
-                }
-                out.addAll(block);
-            }
-            writeAtomically(file, out);
-            return true;
-        } catch (IOException e) {
-            plugin.getLogger().warning("写入 config.yml 失败: " + e.getMessage());
-            return false;
-        }
-    }
-
     /** 先写临时文件再原子替换，避免写一半断电留下损坏的 config.yml。 */
-    private void writeAtomically(File file, List<String> lines) throws IOException {
+    private static void writeAtomically(File file, List<String> lines) throws IOException {
         Path target = file.toPath();
         Path tmp = target.resolveSibling(file.getName() + ".tmp");
         Files.write(tmp, lines, StandardCharsets.UTF_8);
@@ -211,60 +183,383 @@ public class ConfigManager {
         }
     }
 
-    /**
-     * 从 jar 内置 config.yml 中截取 {@code runtime} 段（含段首注释块），用于文本追加。
-     */
-    private List<String> loadRuntimeSectionTemplate() {
-        List<String> block = new ArrayList<>();
+    private List<String> loadTemplateLines() {
+        List<String> all = new ArrayList<>();
         try (InputStream stream = plugin.getResource("config.yml")) {
             if (stream == null) {
-                return block;
+                return all;
             }
             BufferedReader reader = new BufferedReader(
                     new InputStreamReader(stream, StandardCharsets.UTF_8));
-            List<String> all = new ArrayList<>();
             String line;
             while ((line = reader.readLine()) != null) {
                 all.add(line);
             }
-            int start = -1;
-            for (int i = 0; i < all.size(); i++) {
-                if (all.get(i).startsWith("runtime:")) {
-                    start = i;
-                    break;
-                }
-            }
-            if (start < 0) {
-                return block;
-            }
-            // 向前收集紧邻的注释 / 空行，作为段首视觉分隔
-            int head = start;
-            while (head > 0) {
-                String prev = all.get(head - 1);
-                if (prev.trim().isEmpty() || prev.startsWith("#")) {
-                    head--;
-                } else {
-                    break;
-                }
-            }
-            // 向后收集直到下一个顶层键
-            int end = start + 1;
-            while (end < all.size()) {
-                String cur = all.get(end);
-                if (!cur.isEmpty() && !cur.startsWith(" ") && !cur.startsWith("\t")
-                        && !cur.startsWith("#")) {
-                    break;
-                }
-                end++;
-            }
-            while (end > start + 1 && all.get(end - 1).trim().isEmpty()) {
-                end--;
-            }
-            return new ArrayList<>(all.subList(head, end));
         } catch (IOException | RuntimeException e) {
             plugin.getLogger().warning("读取内置 config.yml 模板失败: " + e.getMessage());
-            return block;
         }
+        return all;
+    }
+
+    // ================================================================
+    //  v4 缺键纯文本补齐引擎（不依赖 Bukkit 实例，可离线单测与复用）
+    // ================================================================
+
+    /** v4 文本补齐结果：lines 为新文本，applied 为本次补齐的键路径，needsFallback 为是否需 YAML 兜底。 */
+    static final class V4PatchResult {
+        final List<String> lines;
+        final List<String> applied;
+        final boolean needsFallback;
+
+        V4PatchResult(List<String> lines, List<String> applied, boolean needsFallback) {
+            this.lines = lines;
+            this.applied = applied;
+            this.needsFallback = needsFallback;
+        }
+    }
+
+    /**
+     * 对磁盘 config.yml 文本做幂等补齐：只添加 v4 新增且文件自身缺失的键，绝不覆盖用户已有值，不改写注释。
+     * 注意：本方法绝不依据带 defaults 的 {@link ConfigurationSection} 判断键是否存在（defaults 会导致「假存在」）。
+     */
+    static V4PatchResult patchV4Text(List<String> fileLines, List<String> templateLines) {
+        List<String> out = new ArrayList<>(fileLines);
+        List<String> applied = new ArrayList<>();
+        boolean needsFallback = false;
+
+        // 1. config-version
+        int versionLine = findTopLevelKey(out, "config-version");
+        if (versionLine >= 0) {
+            String desired = "config-version: " + CURRENT_CONFIG_VERSION;
+            if (!out.get(versionLine).trim().equals(desired)) {
+                out.set(versionLine, desired);
+                applied.add("config-version");
+            }
+        } else {
+            out.add(0, "config-version: " + CURRENT_CONFIG_VERSION);
+            applied.add("config-version");
+        }
+
+        // 2. 顶层 runtime 段（整段追加，不会覆盖已有段）
+        if (findTopLevelKey(out, "runtime") < 0) {
+            int rtKey = findTopLevelKey(templateLines, "runtime");
+            if (rtKey < 0) {
+                needsFallback = true;
+            } else {
+                List<String> block = extractSectionWithHeader(templateLines, rtKey, 0, templateLines.size());
+                appendTopLevelBlock(out, block);
+                applied.add("runtime");
+            }
+        }
+
+        // 3. storage 段内子键（绝不往文件末尾追加重复顶层 storage 段，必须在段内插入）
+        int[] storageRange = findKeyRange(out, "storage", 0, out.size(), 0);
+        if (storageRange == null) {
+            needsFallback = true;
+        } else {
+            // 3a. storage.buff-state-file
+            int buffIndent = childIndentOf(out, storageRange);
+            int buffKey = findDirectChildKey(out, storageRange, "buff-state-file", buffIndent);
+            if (buffKey < 0) {
+                int[] tplStorage = findKeyRange(templateLines, "storage", 0, templateLines.size(), 0);
+                if (tplStorage == null) {
+                    needsFallback = true;
+                } else {
+                    int tplIndent = childIndentOf(templateLines, tplStorage);
+                    int tplBuff = findDirectChildKey(templateLines, tplStorage, "buff-state-file", tplIndent);
+                    if (tplBuff < 0) {
+                        needsFallback = true;
+                    } else {
+                        List<String> block = extractLeafBlockWithComments(templateLines, tplBuff, tplStorage[0]);
+                        int targetIndent = buffIndent;
+                        List<String> placed = shiftIndent(block, tplIndent, targetIndent);
+                        int insertAt = firstChildInsertPos(out, storageRange);
+                        insertIndentedBlock(out, insertAt, placed);
+                        applied.add("storage.buff-state-file");
+                    }
+                }
+            }
+
+            // 重新计算 storage 范围（上面可能插入过行）
+            storageRange = findKeyRange(out, "storage", 0, out.size(), 0);
+            int storageChildIndent = childIndentOf(out, storageRange);
+            int[] backendsRange = findKeyRange(out, "backends", storageRange[0] + 1, storageRange[1], storageChildIndent);
+            if (backendsRange == null) {
+                needsFallback = true;
+            } else {
+                int backendsChildIndent = childIndentOf(out, backendsRange);
+                int[] mysqlRange = findKeyRange(out, "mysql", backendsRange[0] + 1, backendsRange[1], backendsChildIndent);
+                if (mysqlRange == null) {
+                    needsFallback = true;
+                } else {
+                    int mysqlChildIndent = childIndentOf(out, mysqlRange);
+                    int aepKey = findDirectChildKey(out, mysqlRange, "allow-empty-password", mysqlChildIndent);
+                    if (aepKey < 0) {
+                        int[] tplStorage = findKeyRange(templateLines, "storage", 0, templateLines.size(), 0);
+                        int[] tplBackends = tplStorage == null ? null
+                                : findKeyRange(templateLines, "backends", tplStorage[0] + 1, tplStorage[1], childIndentOf(templateLines, tplStorage));
+                        int[] tplMysql = tplBackends == null ? null
+                                : findKeyRange(templateLines, "mysql", tplBackends[0] + 1, tplBackends[1], childIndentOf(templateLines, tplBackends));
+                        if (tplMysql == null) {
+                            needsFallback = true;
+                        } else {
+                            int tplMysqlIndent = childIndentOf(templateLines, tplMysql);
+                            int tplAep = findDirectChildKey(templateLines, tplMysql, "allow-empty-password", tplMysqlIndent);
+                            if (tplAep < 0) {
+                                needsFallback = true;
+                            } else {
+                                List<String> block = extractLeafBlockWithComments(templateLines, tplAep, tplMysql[0]);
+                                List<String> placed = shiftIndent(block, tplMysqlIndent, mysqlChildIndent);
+                                // 优先插在 password 行紧后方（语义连贯）；找不到则插到 mysql 第一个子键前
+                                int passwordLine = findDirectChildKey(out, mysqlRange, "password", mysqlChildIndent);
+                                int insertAt = passwordLine >= 0 ? passwordLine + 1 : firstChildInsertPos(out, mysqlRange);
+                                insertAfterLine(out, insertAt, placed);
+                                applied.add("storage.backends.mysql.allow-empty-password");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return new V4PatchResult(out, applied, needsFallback);
+    }
+
+    private static void appendTopLevelBlock(List<String> out, List<String> block) {
+        while (!out.isEmpty() && out.get(out.size() - 1).trim().isEmpty()) {
+            out.remove(out.size() - 1);
+        }
+        if (!out.isEmpty()) {
+            out.add("");
+        }
+        out.addAll(block);
+    }
+
+    /** 在父段第一个子键的注释块之前插入（保持块内部缩进一致，按需补分隔空行）。 */
+    private static void insertIndentedBlock(List<String> out, int insertAt, List<String> placed) {
+        List<String> block = new ArrayList<>(placed);
+        // 清理调用方传入块首尾空行，统一由下方控制分隔
+        while (!block.isEmpty() && block.get(0).trim().isEmpty()) {
+            block.remove(0);
+        }
+        while (!block.isEmpty() && block.get(block.size() - 1).trim().isEmpty()) {
+            block.remove(block.size() - 1);
+        }
+        List<String> toInsert = new ArrayList<>();
+        if (insertAt > 0) {
+            String before = out.get(insertAt - 1).trim();
+            if (!before.isEmpty() && !before.startsWith("#")) {
+                toInsert.add("");
+            }
+        }
+        toInsert.addAll(block);
+        out.addAll(insertAt, toInsert);
+    }
+
+    /** 在指定行之后紧接插入注释+键块（不额外插空行，紧挨 password 行）。 */
+    private static void insertAfterLine(List<String> out, int insertAt, List<String> placed) {
+        List<String> block = new ArrayList<>(placed);
+        while (!block.isEmpty() && block.get(0).trim().isEmpty()) {
+            block.remove(0);
+        }
+        while (!block.isEmpty() && block.get(block.size() - 1).trim().isEmpty()) {
+            block.remove(block.size() - 1);
+        }
+        out.addAll(insertAt, block);
+    }
+
+    /** 把块整体从模板缩进平移到目标缩进。 */
+    private static List<String> shiftIndent(List<String> block, int fromIndent, int toIndent) {
+        int delta = toIndent - fromIndent;
+        List<String> out = new ArrayList<>(block.size());
+        for (String line : block) {
+            if (delta == 0 || line.trim().isEmpty()) {
+                out.add(line);
+            } else {
+                int indent = indentOf(line);
+                if (indent == 0) {
+                    out.add(line); // 顶格分隔注释保持原样
+                } else if (delta > 0) {
+                    StringBuilder sb = new StringBuilder(line.length() + delta);
+                    for (int i = 0; i < delta; i++) sb.append(' ');
+                    out.add(sb.append(line).toString());
+                } else {
+                    int remove = Math.min(-delta, indent);
+                    out.add(line.substring(remove));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** 截取某一行标量子键及其上方紧邻注释块（不越过父段键所在行）。 */
+    private static List<String> extractLeafBlockWithComments(List<String> lines, int keyLine, int parentKeyLine) {
+        int head = keyLine;
+        while (head - 1 > parentKeyLine) {
+            String prev = lines.get(head - 1).trim();
+            if (prev.isEmpty() || prev.startsWith("#")) {
+                head--;
+            } else {
+                break;
+            }
+        }
+        List<String> block = new ArrayList<>(lines.subList(head, keyLine + 1));
+        while (!block.isEmpty() && block.get(0).trim().isEmpty()) {
+            block.remove(0);
+        }
+        return block;
+    }
+
+    /** 截取完整配置段（含段首注释块与段内全部行，去掉段尾多余空行）。 */
+    private static List<String> extractSectionWithHeader(List<String> lines, int keyLine, int lowerBound, int upperBound) {
+        int head = keyLine;
+        while (head - 1 >= lowerBound) {
+            String prev = lines.get(head - 1).trim();
+            if (prev.isEmpty() || prev.startsWith("#")) {
+                head--;
+            } else {
+                break;
+            }
+        }
+        // 限制段首注释不越过上一个顶层键的内容边界（lowerBound 为 0 时由空行自然分隔，最多多带一个空行）
+        int end = keyLine + 1;
+        int baseIndent = indentOf(lines.get(keyLine));
+        while (end < upperBound) {
+            String raw = lines.get(end);
+            String t = raw.trim();
+            if (t.isEmpty() || t.startsWith("#")) {
+                end++;
+                continue;
+            }
+            boolean listItem = t.startsWith("- ") || t.equals("-");
+            int ind = indentOf(raw);
+            if (listItem ? ind < baseIndent : ind <= baseIndent) {
+                break;
+            }
+            end++;
+        }
+        List<String> block = new ArrayList<>(lines.subList(head, end));
+        while (!block.isEmpty() && block.get(0).trim().isEmpty()) {
+            block.remove(0);
+        }
+        while (!block.isEmpty() && block.get(block.size() - 1).trim().isEmpty()) {
+            block.remove(block.size() - 1);
+        }
+        return block;
+    }
+
+    /** 父段内插入点：若父段下已有内容，返回第一个子键「含其紧邻注释块」的起始行；否则返回父段键的下一行。 */
+    private static int firstChildInsertPos(List<String> lines, int[] parentRange) {
+        int parentKeyLine = parentRange[0];
+        int childIndent = parentRange[2];
+        int child = findFirstChildLine(lines, parentKeyLine + 1, parentRange[1], parentRange[0] + 1, childIndent);
+        if (child < 0) {
+            return parentKeyLine + 1;
+        }
+        int head = child;
+        while (head - 1 > parentKeyLine) {
+            String prev = lines.get(head - 1).trim();
+            if (prev.startsWith("#")) {
+                head--;
+            } else {
+                break;
+            }
+        }
+        return head;
+    }
+
+    private static int findFirstChildLine(List<String> lines, int from, int toExclusive, int minIndentExclusive, int childIndent) {
+        for (int i = from; i < toExclusive; i++) {
+            String raw = lines.get(i);
+            String t = raw.trim();
+            if (t.isEmpty() || t.startsWith("#")) continue;
+            if (t.startsWith("- ") || t.equals("-")) continue;
+            if (indentOf(raw) == childIndent) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static int findTopLevelKey(List<String> lines, String key) {
+        int[] r = findKeyRange(lines, key, 0, lines.size(), 0);
+        return r == null ? -1 : r[0];
+    }
+
+    /**
+     * 在 [from, toExclusive) 内查找缩进恰好等于 expectedIndent 的指定键。
+     *
+     * @return int[]{键所在行, 段范围结束行（不含）, 子键期望缩进}，未找到返回 null
+     */
+    private static int[] findKeyRange(List<String> lines, String key, int from, int toExclusive, int expectedIndent) {
+        for (int i = from; i < toExclusive; i++) {
+            String raw = lines.get(i);
+            String t = raw.trim();
+            if (t.isEmpty() || t.startsWith("#") || t.startsWith("- ") || t.equals("-")) continue;
+            int ind = indentOf(raw);
+            if (ind < expectedIndent) {
+                // 已退出上层段范围
+                if (expectedIndent == 0) {
+                    continue;
+                }
+                return null;
+            }
+            if (ind != expectedIndent) continue;
+            if (key.equals(keyNameOf(raw))) {
+                int end = sectionEnd(lines, i, toExclusive, ind);
+                return new int[]{i, end, expectedIndent};
+            }
+        }
+        return null;
+    }
+
+    private static int findDirectChildKey(List<String> lines, int[] parentRange, String key, int childIndent) {
+        int[] r = findKeyRange(lines, key, parentRange[0] + 1, parentRange[1], childIndent);
+        return r == null ? -1 : r[0];
+    }
+
+    /** 计算段的结束行：遇到「非列表普通行缩进 <= 段键缩进」即结束（跳过中间的空行与注释）。 */
+    private static int sectionEnd(List<String> lines, int keyLine, int limit, int baseIndent) {
+        for (int i = keyLine + 1; i < limit; i++) {
+            String raw = lines.get(i);
+            String t = raw.trim();
+            if (t.isEmpty() || t.startsWith("#")) continue;
+            boolean listItem = t.startsWith("- ") || t.equals("-");
+            int ind = indentOf(raw);
+            if (listItem ? ind < baseIndent : ind <= baseIndent) {
+                return i;
+            }
+        }
+        return limit;
+    }
+
+    private static int childIndentOf(List<String> lines, int[] range) {
+        int baseIndent = range[2];
+        for (int i = range[0] + 1; i < range[1]; i++) {
+            String raw = lines.get(i);
+            String t = raw.trim();
+            if (t.isEmpty() || t.startsWith("#") || t.startsWith("- ") || t.equals("-")) continue;
+            int ind = indentOf(raw);
+            if (ind > baseIndent) return ind;
+        }
+        return baseIndent + 2;
+    }
+
+    private static int indentOf(String line) {
+        int n = 0;
+        while (n < line.length() && line.charAt(n) == ' ') n++;
+        return n;
+    }
+
+    private static String keyNameOf(String line) {
+        String t = line.trim();
+        int colon = t.indexOf(':');
+        if (colon < 0) return t;
+        String k = t.substring(0, colon).trim();
+        if (k.length() >= 2 && ((k.startsWith("'") && k.endsWith("'")) || (k.startsWith("\"") && k.endsWith("\"")))) {
+            return k.substring(1, k.length() - 1);
+        }
+        return k;
     }
 
     /** v1 -&gt; v2：新增 storage.backup 定时备份段，从 jar 默认配置补齐所有缺失键。 */
@@ -294,24 +589,22 @@ public class ConfigManager {
                                       ConfigurationSection defaults, String path) {
         boolean changed = false;
         for (String key : defaults.getKeys(false)) {
-            if (defaults.isConfigurationSection(key)) {
-                ConfigurationSection defaultSection = defaults.getConfigurationSection(key);
-                if (defaultSection == null) {
-                    continue;
-                }
-                if (!target.isConfigurationSection(key)) {
-                    if (!target.contains(key)) {
-                        // 整节缺失：深拷贝默认节
-                        target.createSection(key, defaultSection.getValues(true));
-                        changed = true;
-                    }
+            ConfigurationSection defaultSection = defaults.isConfigurationSection(key)
+                    ? defaults.getConfigurationSection(key) : null;
+            // contains(key, true)：忽略 defaults，只认 target 自身文件里真实存在的键，避免「假存在」漏补
+            if (!target.contains(key, true)) {
+                if (defaultSection != null) {
+                    target.createSection(key, defaultSection.getValues(true));
                 } else {
-                    changed |= supplementMissing(target.getConfigurationSection(key),
-                            defaultSection, path.isEmpty() ? key : path + "." + key);
+                    target.set(key, defaults.get(key));
                 }
-            } else if (!target.contains(key)) {
-                target.set(key, defaults.get(key));
                 changed = true;
+            } else if (defaultSection != null) {
+                ConfigurationSection targetSection = target.getConfigurationSection(key);
+                if (targetSection != null) {
+                    changed |= supplementMissing(targetSection, defaultSection,
+                            path.isEmpty() ? key : path + "." + key);
+                }
             }
         }
         return changed;
