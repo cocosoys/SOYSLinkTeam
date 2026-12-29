@@ -2,6 +2,7 @@ package soys.soyslinkteam.command;
 
 import org.bukkit.command.CommandSender;
 import soys.soyslinkteam.SOYSLinkTeam;
+import soys.soyslinkteam.web.PortalLink;
 import soys.soyslinkteam.command.sub.AcceptSub;
 import soys.soyslinkteam.command.sub.ApplicationsSub;
 import soys.soyslinkteam.command.sub.ApplySub;
@@ -55,5 +56,7 @@ public class TeamCommand extends CommandDispatcher {
     @Override
     protected void showDefault(CommandSender sender, String label) {
         plugin.getMessageManager().sendList(sender, "soyslinkteam.help.player", label);
+        // 玩家门户独立入口：在帮助末尾提供可点击直达链接
+        PortalLink.sendTo(sender, plugin);
     }
 }

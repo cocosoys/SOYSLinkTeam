@@ -204,6 +204,11 @@ protected ErpMenus menus() {
 
 > 用户端保持独立门户 `/team-user`，不进 ERP 管理菜单（ERP 是管理后台）。
 
+> **【实现状态更新 · 当前版本以此为准】**：上文 3.2 节的 `TeamUserApi`（旧 `/api/user/*` 草案）曾在引入 MCERP 模块时被移除；当前正式落地的玩家门户实现为 **`PlayerPortalController`（`/api/plugins/SOYSLinkTeam/user/*`）**，配套前端为 `views/soyslinkteam/portal/PlayerPortal.vue`。
+> - 正式玩家门户地址：`/web/plugins/SOYSLinkTeam/portal`（插件根 `/web/plugins/SOYSLinkTeam/` 与 `/web/plugins/SOYSLinkTeam/soyslinkteam` 亦直接渲染玩家门户）；旧 `/soyslinkteam/portal/my-team` 重定向至 `/portal`。
+> - 类级权限为 `@ApiPermission(soyslinkteam.use)`（创建/申请加入方法级覆盖为 `soyslinkteam.create` / `soyslinkteam.join`），而非旧草案的 `@ApiPublic`——目的为利用网关「非 OP 离线玩家 403」规则防止离线冒名，并在服务端主线程内严格校验玩家身份归属与 `TeamAction` 权限。
+> - 完整接口表、URL 与版本/升级说明见仓库根目录《玩家门户与升级说明.md》。
+
 ### 3.3 新增端点 —— 无
 
 ERP 门户的模块/菜单/路由由 `ErpRegistry` 实时从扩展实例合成，不需要 SOYSLinkTeam 暴露"模块元信息"接口。

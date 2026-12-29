@@ -4,8 +4,6 @@
       <el-input v-model="keyword" placeholder="搜索队伍名/队长" style="width:260px" clearable
                 @keyup.enter.native="load(1)" @clear="load(1)" />
       <el-button type="primary" icon="el-icon-search" style="margin-left:8px" @click="load(1)">查询</el-button>
-      <el-button style="margin-left:8px" icon="el-icon-magic-stick"
-                 @click="$router.push('/soyslinkteam/portal/my-team')">玻璃版门户</el-button>
     </div>
 
     <el-alert v-if="!canManageBuff" type="info" :closable="false" show-icon style="margin-bottom:12px"

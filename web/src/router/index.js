@@ -37,7 +37,7 @@ const rootRedirect = routeRoot + (isSL ? '/overview' : '/user')
  * 业务菜单路由不在此列——由下方 routeBindings / staticRoutes 静态登记，
  * 菜单数据本身来自后端 getRouters（router/menuAdapter.js 适配）。
  */
-export const constantRoutes = [
+const baseConstantRoutes = [
   {
     path: '/redirect',
     component: Layout,
@@ -105,6 +105,57 @@ export const constantRoutes = [
 ]
 
 /**
+ * 玩家门户顶层路由（仅 SOYSLinkTeam 构建生效）：
+ * - 不挂 RuoYi Layout（彻底脱离后台侧边栏/顶栏/TagsView），渲染玻璃版 PlayerPortal 单页；
+ * - 全部 hidden: true（不进 MCERP 管理后台侧边栏）且带 meta.playerPortal（permission.js 直接放行，
+ *   不触发 GetInfo / GenerateRoutes / RuoYi /login 跳转）；
+ * - 落地地址覆盖：
+ *     /web/plugins/SOYSLinkTeam/            → path ''（根地址直接进玩家门户）
+ *     /web/plugins/SOYSLinkTeam/portal      → path '/portal'（声明页与 /steam 分享的正式门户地址）
+ *     /web/plugins/SOYSLinkTeam/soyslinkteam → path '/soyslinkteam'（模块根地址也直接进玩家门户）
+ * - 旧链接 /soyslinkteam/portal(/my-team) 重定向到 /portal 保持兼容。
+ */
+const slPlayerPortalRoutes = [
+  {
+    path: '',
+    component: () => import('@/views/soyslinkteam/portal/PlayerPortal'),
+    name: 'PlayerPortalIndex',
+    hidden: true,
+    meta: { title: 'SOYSLinkTeam 队伍门户', playerPortal: true }
+  },
+  {
+    path: '/portal',
+    component: () => import('@/views/soyslinkteam/portal/PlayerPortal'),
+    name: 'PlayerPortal',
+    hidden: true,
+    meta: { title: 'SOYSLinkTeam 队伍门户', playerPortal: true }
+  },
+  {
+    path: routeRoot,
+    component: () => import('@/views/soyslinkteam/portal/PlayerPortal'),
+    name: 'PlayerPortalRootAlias',
+    hidden: true,
+    meta: { title: 'SOYSLinkTeam 队伍门户', playerPortal: true }
+  },
+  {
+    path: routeRoot + '/portal',
+    redirect: '/portal',
+    hidden: true,
+    meta: { playerPortal: true }
+  },
+  {
+    path: routeRoot + '/portal/my-team',
+    redirect: '/portal',
+    hidden: true,
+    meta: { playerPortal: true }
+  }
+]
+
+export const constantRoutes = isSL
+  ? slPlayerPortalRoutes.concat(baseConstantRoutes.filter(r => r.path !== ''))
+  : baseConstantRoutes
+
+/**
  * 前端唯一需要维护的绑定：完整路由 path → Vue 组件。
  *
  * routeBindings 是「纯 path → component 表」——不含 title / icon / alwaysShow / children
@@ -119,10 +170,9 @@ export const constantRoutes = [
  * 与菜单展示无关；后端生成的 name 不参与渲染，见 router/menuAdapter.js。
  */
 const slRouteBindings = {
+  // 仅保留管理面绑定（routeRoot 供 menuAdapter 查模块根 Layout 组件，8 个管理页供查具体菜单组件）；
+  // 玩家门户不在 slRouteBindings 中，由顶层 slPlayerPortalRoutes 独立登记，不进入 moduleRoutes / 菜单树。
   [routeRoot]: { component: Layout, name: 'SlRoot' },
-  // 玩家向玻璃门户（独立全屏 Layout：wujie 下 EmptyLayout 本就无外壳，独立访问时也不套 RuoYi 侧边栏）
-  [routeRoot + '/portal']: { component: EmptyLayout, name: 'SlPortal' },
-  [routeRoot + '/portal/my-team']: { component: () => import('@/views/soyslinkteam/portal/MyTeam'), name: 'SlPortalMyTeam' },
   [routeRoot + '/overview']: { component: () => import('@/views/soyslinkteam/overview/index'), name: 'SlOverview' },
   [routeRoot + '/team']: { component: () => import('@/views/soyslinkteam/team/index'), name: 'SlTeam' },
   [routeRoot + '/buff']: { component: () => import('@/views/soyslinkteam/buff/index'), name: 'SlBuff' },
@@ -197,8 +247,30 @@ function buildStaticRoutes(bindings) {
   return [build(routeRoot)]
 }
 
-/** 仅用于 vue-router 注册；不作为菜单数据源（菜单走后端 RouterVO 树）。 */
-export const staticRoutes = buildStaticRoutes(routeBindings)
+/**
+ * 仅用于 vue-router 注册；不作为菜单数据源（菜单走后端 getRouters 路由树）。
+ *
+ * SL 分支扁平化：8 个管理页各自生成独立的「Layout + 空 path 子视图」路由，
+ * 不生成 /soyslinkteam 公共父节点（否则访问 /soyslinkteam 会被父路由 redirect 到 ERP，
+ * 或被父路由 Layout 包裹玩家门户）。这样：
+ *   - 精确访问 /soyslinkteam 只会命中 constantRoutes 里的玩家门户路由；
+ *   - 访问 /soyslinkteam/overview 等 8 个地址仍各自带完整 Layout（侧边栏正常高亮 route.path）；
+ *   - /soyslinkteam/* 中未登记的其它子路径不会落入任何 Layout 父路由。
+ */
+export const staticRoutes = isSL
+  ? Object.keys(slRouteBindings)
+    .filter(fullPath => fullPath !== routeRoot)
+    .map(fullPath => ({
+      path: fullPath,
+      component: Layout,
+      hidden: true,
+      children: [{
+        path: '',
+        component: slRouteBindings[fullPath].component,
+        name: slRouteBindings[fullPath].name
+      }]
+    }))
+  : buildStaticRoutes(routeBindings)
 
 // 动态路由（预留）：菜单由后端 getRouters 驱动但静态注册，此处保持空
 export const dynamicRoutes = []

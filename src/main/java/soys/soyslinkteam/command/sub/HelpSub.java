@@ -4,6 +4,7 @@ import soys.soyslinkteam.util.Permissions;
 import org.bukkit.command.CommandSender;
 import soys.soyslinkteam.SOYSLinkTeam;
 import soys.soyslinkteam.command.SubCommand;
+import soys.soyslinkteam.web.PortalLink;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -36,6 +37,7 @@ public class HelpSub extends SubCommand {
     @Override
     public void execute(CommandSender sender, String label, String[] args) {
         msgList(sender, "soyslinkteam.help.player", label);
+        PortalLink.sendTo(sender, plugin);
     }
 
     @Override

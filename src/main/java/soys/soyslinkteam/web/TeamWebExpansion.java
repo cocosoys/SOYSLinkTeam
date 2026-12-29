@@ -11,6 +11,8 @@ import soys.soyslinkteam.spring.controller.TeamLogController;
 import soys.soyslinkteam.spring.controller.TeamOverviewController;
 import soys.soyslinkteam.spring.controller.TeamSettingController;
 import soys.soyslinkteam.spring.controller.VoiceController;
+import soys.soyslinkteam.spring.controller.PlayerPortalController;
+import soys.soyslinkteam.spring.impl.PlayerPortalServiceImpl;
 import soys.soyslinkteam.spring.impl.TeamApplicationServiceImpl;
 import soys.soyslinkteam.spring.impl.TeamBuffServiceImpl;
 import soys.soyslinkteam.spring.impl.TeamLogServiceImpl;
@@ -85,7 +87,8 @@ public class TeamWebExpansion extends SoysExpansion {
                 new TeamApplicationController(new TeamApplicationServiceImpl(p, integration)),
                 new TeamSettingController(new TeamSettingServiceImpl(p)),
                 new TeamLogController(new TeamLogServiceImpl(integration)),
-                new VoiceController(p)
+                new VoiceController(p),
+                new PlayerPortalController(new PlayerPortalServiceImpl(p, integration))
         );
     }
 
@@ -110,28 +113,29 @@ public class TeamWebExpansion extends SoysExpansion {
      *
      * <p>本插件的前端是 Vue SPA，下列页面是 dist 内 vue-router 的 history 路由（非物理文件），
      * 由 {@code SoysExpansion.spaFallback()}（默认 true）兜底回退到 index.html。
-     * {@link #declarePage(String, String)} 会自动补 {@code /web/plugins/SOYSLinkTeam} 前缀，
-     * 例如 {@code /soyslinkteam/portal/my-team} 最终登记为
-     * {@code /web/plugins/SOYSLinkTeam/soyslinkteam/portal/my-team}；owner 与来源 tag
-     * {@code expansion:soyslinkteam} 由框架自动附加，{@link #unregisterPages()} 经
-     * {@code unregisterByTag(tag)} 统一卸载，无需手写注销逻辑。</p>
+     * {@link #declarePage(String, String)} 会自动补 {@code /web/plugins/SOYSLinkTeam} 前缀。</p>
      *
-     * <p>路由清单必须与 {@code web/src/router/index.js} 的 {@code slRouteBindings} 保持一致
-     * （{@code /portal} 只是空壳布局父路由，真正可打开的玩家页面是其子路由 {@code /portal/my-team}）。
-     * 声明页仅用于检索展示，不参与内容伺服、缓存与权限判定。</p>
+     * <p>入口分离约定（与 {@code web/src/router/index.js} 对齐）：
+     * <ul>
+     *   <li>玩家门户正式入口 {@code /portal} → {@code /web/plugins/SOYSLinkTeam/portal}，
+     *       另外插件根地址 {@code /web/plugins/SOYSLinkTeam/} 与 {@code /web/plugins/SOYSLinkTeam/soyslinkteam}
+     *       在前端路由中同样直接渲染玩家门户（不套 RuoYi 管理外壳）；</li>
+     *   <li>8 个管理页保留在 {@code /soyslinkteam/<menu>}，描述中明确标注「管理员专用」用途，
+     *       管理员也可从 MCERP「队伍管理」菜单直接进入。</li>
+     * </ul>
      */
     @Override
     protected void registerDeclaredPages() {
-        // 玩家侧：玻璃版队伍门户（独立全屏页面，队伍列表页「玻璃版门户」入口可直接打开）
-        declarePage("/" + ROUTE_SEGMENT + "/portal/my-team", "队伍门户 · 我的队伍（玩家侧页面）");
-        // 管理侧：MCERP 菜单对应的管理后台 SPA 页面
-        declarePage("/" + ROUTE_SEGMENT + "/overview", "队伍管理后台 · 管理概览");
-        declarePage("/" + ROUTE_SEGMENT + "/team", "队伍管理后台 · 队伍管理");
-        declarePage("/" + ROUTE_SEGMENT + "/buff", "队伍管理后台 · 队伍增幅");
-        declarePage("/" + ROUTE_SEGMENT + "/application", "队伍管理后台 · 申请审批");
-        declarePage("/" + ROUTE_SEGMENT + "/settings", "队伍管理后台 · 系统设置");
-        declarePage("/" + ROUTE_SEGMENT + "/log", "队伍管理后台 · 操作日志");
-        declarePage("/" + ROUTE_SEGMENT + "/voice", "队伍管理后台 · 队伍语音");
-        declarePage("/" + ROUTE_SEGMENT + "/config", "队伍管理后台 · 插件配置");
+        // 玩家侧主入口（独立玻璃版单页门户，与 ERP 完全分离）
+        declarePage("/portal", "玩家入口 · 队伍门户（我的队伍 / 浏览队伍 / 创建队伍 / 我的申请；游戏内 /steam 可点击直达）");
+        // 管理侧：MCERP 菜单对应的管理后台 SPA 页面（标注管理用途）
+        declarePage("/" + ROUTE_SEGMENT + "/overview", "队伍管理后台（管理员专用）· 管理概览");
+        declarePage("/" + ROUTE_SEGMENT + "/team", "队伍管理后台（管理员专用）· 队伍管理");
+        declarePage("/" + ROUTE_SEGMENT + "/buff", "队伍管理后台（管理员专用）· 队伍增幅");
+        declarePage("/" + ROUTE_SEGMENT + "/application", "队伍管理后台（管理员专用）· 申请审批");
+        declarePage("/" + ROUTE_SEGMENT + "/settings", "队伍管理后台（管理员专用）· 系统设置");
+        declarePage("/" + ROUTE_SEGMENT + "/log", "队伍管理后台（管理员专用）· 操作日志");
+        declarePage("/" + ROUTE_SEGMENT + "/voice", "队伍管理后台（管理员专用）· 队伍语音");
+        declarePage("/" + ROUTE_SEGMENT + "/config", "队伍管理后台（管理员专用）· 插件配置");
     }
 }

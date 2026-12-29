@@ -20,6 +20,16 @@ const isWujie = typeof window !== 'undefined' && !!window.__POWERED_BY_WUJIE__
 
 router.beforeEach((to, from, next) => {
   NProgress.start()
+
+  // 玩家门户（独立单页、不套 RuoYi Layout）：不走 MCERP 后台 GetInfo / 菜单树守卫，
+  // 也不因缺少后台角色强制跳 RuoYi /login。玩家身份与登录凭证由页面内 SoysAuth 会话
+  // 和 /user/* 接口 401 弹窗自行闭环，与 ERP 管理面完全隔离。
+  if (to.matched.some(r => r.meta && r.meta.playerPortal)) {
+    NProgress.done()
+    next()
+    return
+  }
+
   if (isWujie) {
     // wujie 模式：路由已在 constantRoutes 静态写死，主应用统一鉴权，直接放行
     next()
